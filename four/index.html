@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="../styles.css?v=7">
   <link rel="stylesheet" href="./four.css?v=1">
   <script defer src="../vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=1"></script>
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body class="four-page">
   <header class="masthead">
     <div class="masthead-inner">
       <a class="wordmark" href="../games/"><span class="four-mark" aria-hidden="true"><i></i><i></i></span><span>Table Games</span></a>
       <nav class="game-nav" aria-label="Games"><a href="../games/">All games</a><a href="../">Chess</a></nav>
-      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Ready to play</span></div>
+      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
     </div>
   </header>
 
@@ -40,9 +40,9 @@
           <h2 id="room-title" aria-live="polite">Start a game</h2>
           <p id="room-detail">Make a line of four across, down or diagonally.</p>
           <div class="stack" id="lobby-controls">
-            <button class="button button-primary" id="create-room" type="button">Create room <span aria-hidden="true">↗</span></button>
-            <button class="button button-outline" id="join-room" type="button">Join room</button>
-            <button class="link-button" id="local-game" type="button">Play on this device</button>
+            <button class="button button-primary" id="create-room" type="button" disabled>Create room <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="join-room" type="button" disabled>Join room</button>
+            <button class="link-button" id="local-game" type="button" disabled>Play on this device</button>
           </div>
           <div class="stack" id="game-controls" hidden>
             <div class="room-share" id="room-share" hidden>

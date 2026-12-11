@@ -374,3 +374,4 @@ window.addEventListener('hashchange', () => {
   if (code && code !== room?.code) join(code);
 });
 openFromAddress();
+for (const id of ['create-room', 'join-room', 'local-game']) element(id).disabled = false;
