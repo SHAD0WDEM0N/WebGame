@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141e2a">
+  <meta name="description" content="Drop wooden discs and make four in a row. Play online with a friend or share a device.">
+  <title>Four in a Row · Table Games</title>
+  <link rel="stylesheet" href="../styles.css?v=7">
+  <link rel="stylesheet" href="./four.css?v=1">
+  <script defer src="../vendor/peerjs.min.js"></script>
+  <script type="module" src="./app.mjs?v=1"></script>
+</head>
+<body class="four-page">
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="../games/"><span class="four-mark" aria-hidden="true"><i></i><i></i></span><span>Table Games</span></a>
+      <nav class="game-nav" aria-label="Games"><a href="../games/">All games</a><a href="../">Chess</a></nav>
+      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Ready to play</span></div>
+    </div>
+  </header>
+
+  <main class="workspace" data-lobby="true">
+    <div class="intro">
+      <div><h1>Four in a Row</h1><p id="intro-text">Drop a disc. Connect four to win.</p></div>
+    </div>
+    <div class="layout">
+      <section class="play-area" aria-label="Four in a Row board">
+        <div class="four-players">
+          <div class="player side-red" id="red-player"><span class="four-token red" aria-hidden="true"></span><strong>Red</strong></div>
+          <div class="player side-gold" id="gold-player"><span class="four-token gold" aria-hidden="true"></span><strong>Gold</strong></div>
+        </div>
+        <div class="four-frame">
+          <div id="four-board" class="four-board" role="group" aria-label="Choose a column to drop your disc"></div>
+        </div>
+      </section>
+      <aside class="sidebar" aria-label="Game controls">
+        <section class="card room-card" aria-labelledby="room-title">
+          <div class="four-mark room-mark" aria-hidden="true"><i></i><i></i></div>
+          <h2 id="room-title" aria-live="polite">Start a game</h2>
+          <p id="room-detail">Make a line of four across, down or diagonally.</p>
+          <div class="stack" id="lobby-controls">
+            <button class="button button-primary" id="create-room" type="button">Create room <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="join-room" type="button">Join room</button>
+            <button class="link-button" id="local-game" type="button">Play on this device</button>
+          </div>
+          <div class="stack" id="game-controls" hidden>
+            <div class="room-share" id="room-share" hidden>
+              <div class="room-code-block"><span>Room code</span><strong id="room-code"></strong></div>
+              <button class="button button-outline" id="copy-code" type="button">Copy code</button>
+            </div>
+            <button class="link-button" id="copy-invite" type="button" hidden>Copy invite link</button>
+            <button class="button button-primary" id="edit-code" type="button" hidden>Change code</button>
+            <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
+            <button class="link-button" id="leave" type="button">Back to lobby</button>
+          </div>
+        </section>
+        <section class="card chat-card" id="quick-chat" aria-labelledby="chat-title" hidden>
+          <h2 id="chat-title">Quick chat</h2>
+          <p class="empty-chat">Send a message to your opponent.</p>
+          <ol aria-live="polite" aria-relevant="additions" aria-label="Match chat"></ol>
+          <div class="chat-choices"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="join-dialog" aria-labelledby="join-title">
+    <form id="join-form">
+      <h2 id="join-title">Join a room</h2>
+      <label for="invite-input">Room code</label>
+      <input id="invite-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. A7K9Q2" aria-describedby="join-hint join-error" required>
+      <p id="join-hint" class="form-hint">Enter your friend’s room code or paste their invite link.</p>
+      <p id="join-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Join room</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="copy-dialog" aria-labelledby="copy-title">
+    <h2 id="copy-title"></h2>
+    <textarea id="copy-text" aria-labelledby="copy-title" readonly></textarea>
+    <button class="button button-outline" type="button" data-close>Done</button>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <noscript><p class="noscript">Enable JavaScript to play Four in a Row.</p></noscript>
+</body>
+</html>

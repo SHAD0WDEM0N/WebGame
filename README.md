@@ -1,10 +1,16 @@
 # Chess Room
 
+Open **All games** to switch between Chess and **Four in a Row**. Four in a Row supports room codes and same-device play. Drop a disc into a column and join four across, down, or diagonally.
+
 A browser chess game for two people. Click **Create room** and share the six-character code. Your friend opens the same site, clicks **Join room**, and enters the code. The host plays White and the guest plays Black. You can also share a direct invite link or play on one device.
 
 For a solo game, choose **Play vs bot** and select **Easy**, **Medium**, or **Hard**. You play White. The bot calculates its moves in your browser, so solo play needs no room or multiplayer connection.
 
 Choose **Time per player** before starting a game. The options are **Untimed**, **3 minutes**, **5 minutes**, and **10 minutes**. Each player gets the full amount, and only the active player's clock runs. Running out of time loses the game. The host sets the time for an online room. Online clocks pause when the players disconnect and resume when they reconnect. A rematch resets both clocks to the selected limit.
+
+Use **Sound off** to turn on wooden move sounds. After playing a friend or the bot, choose **Swap colours** to start the next game with the opposite side. In an online game, the other player accepts the swap.
+
+**Quick chat** is available during online matches in both games. Choose a preset message such as **Great move!** or **Good game!**. A new match starts with an empty chat.
 
 The game validates legal moves, including castling, en passant and promotion. It detects checkmate, stalemate, insufficient material, threefold repetition and the fifty-move draw. Move history can be copied as PGN.
 

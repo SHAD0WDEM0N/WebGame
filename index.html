@@ -7,9 +7,9 @@
   <meta name="description" content="Play chess against a bot or invite a friend with a six-character room code.">
   <title>Chess Room</title>
   <link rel="preload" as="image" href="./assets/staunton-pieces.webp">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
   <script defer src="./vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=6"></script>
+  <script type="module" src="./app.mjs?v=7"></script>
 </head>
 <body>
   <header class="masthead">
@@ -18,6 +18,10 @@
         <span class="brand-piece" aria-hidden="true"><span class="piece-art" data-piece="bn"></span></span>
         <span>Chess Room</span>
       </a>
+      <nav class="game-nav" aria-label="Games">
+        <a href="./games/">All games</a>
+        <a href="./four/">Four in a Row</a>
+      </nav>
       <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Ready to play</span></div>
     </div>
   </header>
@@ -28,7 +32,10 @@
         <h1>The chessboard</h1>
         <p id="intro-text">Play online with a friend or challenge the bot.</p>
       </div>
-      <button class="button button-quiet flip-button" id="flip" type="button"><span aria-hidden="true">⇅</span> Flip board</button>
+      <div class="board-tools">
+        <button class="button button-quiet flip-button" id="flip" type="button"><span aria-hidden="true">⇅</span> Flip board</button>
+        <button class="button button-quiet" id="sound" type="button" aria-pressed="false">Sound off</button>
+      </div>
     </div>
 
     <div class="layout">
@@ -81,11 +88,19 @@
             <button class="link-button" id="copy-invite" type="button" hidden>Copy invite link</button>
             <button class="button button-primary" id="edit-code" type="button" hidden>Change code</button>
             <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
+            <button class="button button-outline" id="swap-rematch" type="button" hidden>Swap colours</button>
             <div class="game-actions">
               <button class="link-button" id="resign" type="button" hidden>Resign</button>
               <button class="link-button" id="leave" type="button">Leave room</button>
             </div>
           </div>
+        </section>
+
+        <section class="card chat-card" id="quick-chat" aria-labelledby="chat-title" hidden>
+          <h2 id="chat-title">Quick chat</h2>
+          <p class="empty-chat">Send a message to your opponent.</p>
+          <ol aria-live="polite" aria-relevant="additions" aria-label="Match chat"></ol>
+          <div class="chat-choices"></div>
         </section>
 
         <section class="card moves-card" aria-labelledby="moves-title">

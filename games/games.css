@@ -1,0 +1,23 @@
+.game-library { width: min(860px, calc(100% - 56px)); }
+.game-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.game-tile { display: block; color: inherit; text-decoration: none; }
+.game-tile:hover { border-color: var(--accent); }
+.game-tile p { margin-bottom: 0; }
+.tile-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+.tile-title span { color: var(--accent); font-size: 1.3rem; }
+.game-preview { display: grid; min-height: 155px; padding: 12px; border: 6px solid #886243; border-radius: 8px; box-shadow: 0 4px #37271f, inset 0 1px 4px #241d19ad; overflow: hidden; }
+.chess-preview {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 6px;
+  background: repeating-conic-gradient(#dfca9e 0 25%, #587d68 0 50%) 61% 50% / 110px 110px;
+}
+.chess-preview .piece-art { width: 100px; height: 100px; filter: drop-shadow(2px 4px 2px #1b221b9e); }
+.four-preview { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 6px; background: linear-gradient(145deg, #385477, #253c59); }
+.four-preview .four-slot { width: 46px; height: 46px; }
+@media (max-width: 620px) {
+  .game-library { width: min(420px, calc(100% - 28px)); }
+  .game-shelf { grid-template-columns: 1fr; }
+  .chess-preview .piece-art { width: 84px; height: 84px; }
+}

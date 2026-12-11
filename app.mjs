@@ -1,5 +1,7 @@
 import { Chess } from './vendor/chess.mjs';
 import { ChessClock, timedMinutes } from './clock.mjs';
+import { createQuickChat } from './quick-chat.mjs';
+import { playWood, soundEnabled, toggleSound, unlockSound } from './sound.mjs';
 import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from './room.mjs?v=2';
 
 const element = (id) => document.getElementById(id);
@@ -28,6 +30,7 @@ let flipped = false;
 let round = 1;
 let resigned = null;
 let rematch = { w: false, b: false };
+let swapped = false;
 let selected = null;
 let choices = [];
 let focused = 'e2';
@@ -39,6 +42,16 @@ let botWorker;
 let renderedPosition;
 let clock = null;
 let clockTimer;
+const chat = createQuickChat(element('quick-chat'), (message) => link?.send(message));
+
+function playerColor() {
+  return swapped && room?.side ? opposite(room.side) : room?.side;
+}
+
+function orientToPlayer() {
+  flipped = playerColor() === 'b';
+  positionBoard();
+}
 
 function pieceArt(code) {
   const icon = document.createElement('span');
@@ -129,6 +142,7 @@ function animatePiece({ to, start, pawnArt }) {
   slide.addEventListener('finish', () => {
     if (pieceAnimations.get(to)?.slide === slide) pieceAnimations.delete(to);
   }, { once: true });
+  return slide;
 }
 
 reducedMotion.addEventListener('change', () => {
@@ -150,7 +164,7 @@ function outcome() {
 }
 
 function canMove(result = outcome()) {
-  return !result && !pending && (status === 'local' || (isPlaying() && game.turn() === room.side));
+  return !result && !pending && (status === 'local' || (isPlaying() && game.turn() === playerColor()));
 }
 
 function isPlaying() {
@@ -200,7 +214,7 @@ function renderPlayers(result) {
     row.dataset.turn = String(Boolean(showTurn && game.turn() === color));
     row.querySelector('.player-clock').setAttribute('aria-label', colors[color] + ' time remaining');
     row.querySelector('.player-piece .piece-art').dataset.piece = color + 'k';
-    const name = room?.side === color ? ' · You' : status === 'bot' ? ' · Bot' : '';
+    const name = playerColor() === color ? ' · You' : status === 'bot' ? ' · Bot' : '';
     row.querySelector('strong').textContent = colors[color] + name;
     const captured = moves.filter((move) => move.color === color && move.captured);
     const capturedLabel = row.querySelector('.captured');
@@ -289,18 +303,21 @@ function renderRoom(result) {
   let [label, title, detail] = statusCopy[status] ?? [];
   const playing = isPlaying();
   const vsBot = status === 'bot';
+  const color = playerColor();
+  const request = rematch[color];
+  const offer = color && rematch[opposite(color)];
   if (playing) {
     label = status === 'local' ? 'On this device' : 'Both players connected';
     title = colors[game.turn()] + ' to move';
     detail = game.isCheck() ? colors[game.turn()] + ' is in check.' : 'Select a piece to see where it can move.';
     if (status === 'connected') {
-      title = pending ? 'Sending your move' : (game.turn() === room.side ? 'Your move' : 'Opponent’s move');
-      if (game.isCheck()) detail = game.turn() === room.side ? 'You’re in check.' : 'Your opponent is in check.';
-      else if (game.turn() !== room.side) detail = 'Waiting for ' + colors[game.turn()].toLowerCase() + ' to play.';
+      title = pending ? 'Sending your move' : (game.turn() === color ? 'Your move' : 'Opponent’s move');
+      if (game.isCheck()) detail = game.turn() === color ? 'You’re in check.' : 'Your opponent is in check.';
+      else if (game.turn() !== color) detail = 'Waiting for ' + colors[game.turn()].toLowerCase() + ' to play.';
     }
     if (vsBot) {
       label = 'Bot · ' + difficultyNames[room.difficulty];
-      if (game.turn() === room.side) {
+      if (game.turn() === color) {
         title = 'Your move';
         if (game.isCheck()) detail = 'You’re in check.';
       } else {
@@ -309,7 +326,10 @@ function renderRoom(result) {
       }
     }
     if (result) ({ title, detail } = result);
-    if (result && status === 'connected' && rematch[room.side]) detail = 'Waiting for your opponent to accept the rematch.';
+    if (result && status === 'connected') {
+      if (request) detail = request === 'swap' ? 'You asked to swap colours.' : 'Waiting for your opponent to accept the rematch.';
+      else if (offer === 'swap') detail = 'Your opponent wants to swap colours.';
+    }
   }
 
   element('network').dataset.state = status === 'local' || status === 'idle' || vsBot ? 'idle'
@@ -318,8 +338,8 @@ function renderRoom(result) {
   if (element('room-title').textContent !== title) element('room-title').textContent = title;
   element('room-detail').textContent = detail;
   let intro = 'Play online with a friend or challenge the bot.';
-  if (vsBot) intro = 'You play White against the bot.';
-  else if (room?.side) intro = 'Online room · You play ' + colors[room.side].toLowerCase() + '.';
+  if (vsBot) intro = 'You play ' + colors[color] + ' against the bot.';
+  else if (color) intro = 'Online room · You play ' + colors[color].toLowerCase() + '.';
   else if (status === 'local') intro = 'Two players on this device.';
   element('intro-text').textContent = intro;
   document.querySelector('.workspace').dataset.lobby = String(!playing && !moves.length);
@@ -335,8 +355,10 @@ function renderRoom(result) {
   element('resign').disabled = pending;
   const rematchButton = element('rematch');
   rematchButton.hidden = !playing || !result;
-  rematchButton.disabled = Boolean(pending || rematch[room?.side]);
-  rematchButton.textContent = rematch[room?.side] ? 'Rematch requested' : rematch[opposite(room?.side)] ? 'Accept rematch' : 'Play again';
+  rematchButton.disabled = Boolean(pending || request);
+  rematchButton.textContent = request ? 'Rematch requested' : offer === 'swap' ? 'Accept colour swap' : offer ? 'Accept rematch' : 'Play again';
+  element('swap-rematch').hidden = !result || !color || !playing || Boolean(request || offer);
+  element('swap-rematch').disabled = pending;
   element('copy-pgn').disabled = !moves.length && !result;
 }
 
@@ -357,7 +379,13 @@ function render() {
   renderClocks();
   renderHistory();
   renderRoom(result);
-  for (const origin of origins) animatePiece(origin);
+  chat.update(room?.code, round, status === 'connected');
+  const slides = origins.map(animatePiece);
+  if (nextMove && isPlaying()) {
+    const play = () => playWood(Boolean(lastMove.captured));
+    if (slides[0]) slides[0].addEventListener('finish', play, { once: true });
+    else play();
+  }
 }
 
 function clearSelection() {
@@ -413,7 +441,7 @@ board.addEventListener('keydown', (event) => {
 });
 
 function snapshot() {
-  return { type: 'state', round, moves: moves.map((move) => move.san), resigned, rematch, clock: clock?.snapshot(performance.now()) ?? null };
+  return { type: 'state', round, moves: moves.map((move) => move.san), resigned, rematch, swapped, clock: clock?.snapshot(performance.now()) ?? null };
 }
 
 function restore(state) {
@@ -435,7 +463,11 @@ function restore(state) {
   moves = restoredMoves;
   round = state.round;
   resigned = state.resigned;
-  rematch = { w: state.rematch?.w === true, b: state.rematch?.b === true };
+  rematch = {
+    w: state.rematch?.w === 'swap' ? 'swap' : state.rematch?.w === true,
+    b: state.rematch?.b === 'swap' ? 'swap' : state.rematch?.b === true,
+  };
+  swapped = state.swapped === true;
   clock = restoredClock;
   return true;
 }
@@ -469,10 +501,15 @@ function applyAction(action, side) {
   if (expireTurn(now)) return;
   const result = outcome();
   if (action.type === 'rematch' && result) {
-    rematch[side] = true;
+    rematch[side] = action.swap === true ? 'swap' : true;
     if ((rematch.w && rematch.b) || status === 'local' || status === 'bot') {
+      const switchColours = rematch[side] === 'swap' && (status === 'bot' || rematch[opposite(side)] === 'swap');
       round += 1;
       resetGame();
+      if (switchColours) {
+        swapped = !swapped;
+        orientToPlayer();
+      }
     }
   } else if (action.type === 'resign' && !result) {
     resigned = side;
@@ -500,11 +537,11 @@ function stopBot() {
 }
 
 function playBotTurn() {
-  if (status !== 'bot' || game.turn() === room.side || outcome() || botWorker) return;
+  if (status !== 'bot' || game.turn() === playerColor() || outcome() || botWorker) return;
 
   function finish(move) {
     stopBot();
-    if (status !== 'bot' || game.turn() === room.side || outcome()) return;
+    if (status !== 'bot' || game.turn() === playerColor() || outcome()) return;
     if (!move) {
       [move] = game.moves({ verbose: true });
       showToast('The bot couldn’t search and played a legal move.');
@@ -530,7 +567,7 @@ function playBotTurn() {
 function submit(action) {
   if (pending || !isPlaying()) return;
   if (status !== 'connected' || room.side === 'w') {
-    applyAction(action, room.side ?? game.turn());
+    applyAction(action, playerColor() ?? game.turn());
     publishState();
   } else {
     if (!link.send({ ...action, round, ply: moves.length })) return;
@@ -549,11 +586,17 @@ function submit(action) {
 }
 
 function receive(message) {
+  if (message.type === 'quick-chat') {
+    chat.receive(message);
+    return;
+  }
   if (room.side === 'w') {
-    if (message.round === round && message.ply === moves.length) applyAction(message, 'b');
+    if (message.round === round && message.ply === moves.length) applyAction(message, opposite(playerColor()));
     publishState();
   } else {
+    const previousSwap = swapped;
     if (message.type !== 'state' || !restore(message)) return;
+    if (swapped !== previousSwap) orientToPlayer();
     clearPending();
     clearSelection();
     save();
@@ -568,10 +611,10 @@ function connectRoom(nextRoom, state, { minutes = 0, onCodeTaken } = {}) {
   clearSelection();
   room = nextRoom;
   round = 1;
+  swapped = false;
   if (!restore(state)) resetGame(minutes);
   clock?.setTurn(null, performance.now());
-  flipped = room.side === 'b';
-  positionBoard();
+  orientToPlayer();
   save();
 
   link = new RoomLink({
@@ -622,6 +665,7 @@ function leave() {
   room = null;
   status = 'idle';
   round = 1;
+  swapped = false;
   flipped = false;
   clearPending();
   clearSelection();
@@ -703,6 +747,7 @@ element('join-form').addEventListener('submit', (event) => {
 });
 function startSolo(minutes, difficulty) {
   resetGame(minutes);
+  swapped = false;
   room = difficulty ? { side: 'w', difficulty } : { side: null };
   status = difficulty ? 'bot' : 'local';
   syncClock();
@@ -742,10 +787,25 @@ element('copy-pgn').addEventListener('click', () => {
   copy(game.pgn(), 'Game notation (PGN)', 'Game notation copied.');
 });
 element('resign').addEventListener('click', () => {
-  const color = colors[room.side ?? game.turn()];
+  const color = colors[playerColor() ?? game.turn()];
   confirmAction('Resign from this game?', color + ' will concede the game.', 'Resign', () => submit({ type: 'resign' }));
 });
-element('rematch').addEventListener('click', () => submit({ type: 'rematch' }));
+element('rematch').addEventListener('click', () => submit({ type: 'rematch', swap: rematch[opposite(playerColor())] === 'swap' }));
+element('swap-rematch').addEventListener('click', () => submit({ type: 'rematch', swap: true }));
+
+function renderSound() {
+  const button = element('sound');
+  button.textContent = soundEnabled() ? 'Sound on' : 'Sound off';
+  button.setAttribute('aria-pressed', String(soundEnabled()));
+}
+
+element('sound').addEventListener('click', () => {
+  toggleSound();
+  renderSound();
+});
+document.addEventListener('pointerdown', unlockSound);
+document.addEventListener('keydown', unlockSound);
+renderSound();
 function returnToLobby() {
   if (moves.length && !outcome()) {
     confirmAction('Leave this game?', 'The current game will end for you.', 'Leave game', leave);
