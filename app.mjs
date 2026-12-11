@@ -1,0 +1,519 @@
+import { Chess } from './vendor/chess.mjs';
+import { RoomLink, randomCode, roomCode } from './room.mjs';
+
+const element = (id) => document.getElementById(id);
+const board = element('board');
+const movesList = element('moves');
+const files = 'abcdefgh';
+const ranks = '87654321';
+const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+const colors = { w: 'White', b: 'Black' };
+const opposite = (side) => side === 'w' ? 'b' : 'w';
+const storageKey = 'chess-room-v1';
+const promotionDialog = element('promotion-dialog');
+
+let game = new Chess();
+let moves = [];
+let room = null;
+let link = null;
+let status = 'idle';
+let flipped = false;
+let round = 1;
+let resigned = null;
+let rematch = { w: false, b: false };
+let selected = null;
+let choices = [];
+let focused = 'e2';
+let pending = false;
+let requestTimer;
+let toastTimer;
+let visibleMoves;
+
+const squares = new Map();
+for (const rank of ranks) {
+  for (const file of files) {
+    const square = file + rank;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.square = square;
+    button.tabIndex = -1;
+    const piece = document.createElement('span');
+    const rankLabel = document.createElement('span');
+    const fileLabel = document.createElement('span');
+    piece.className = 'piece';
+    rankLabel.className = 'coordinate rank';
+    fileLabel.className = 'coordinate file';
+    for (const item of [piece, rankLabel, fileLabel]) item.setAttribute('aria-hidden', 'true');
+    button.append(piece, rankLabel, fileLabel);
+    squares.set(square, { button, piece, rankLabel, fileLabel });
+  }
+}
+
+function positionBoard() {
+  const orderedSquares = Array.from(squares.values(), ({ button }) => button);
+  if (flipped) orderedSquares.reverse();
+  board.replaceChildren(...orderedSquares);
+}
+
+function outcome() {
+  if (resigned) return { title: colors[opposite(resigned)] + ' wins', detail: colors[resigned] + ' resigned.', winner: opposite(resigned) };
+  if (game.isCheckmate()) return { title: colors[opposite(game.turn())] + ' wins', detail: 'Checkmate.', winner: opposite(game.turn()) };
+  if (game.isStalemate()) return { title: 'Draw', detail: 'Stalemate.' };
+  if (game.isInsufficientMaterial()) return { title: 'Draw', detail: 'Insufficient material.' };
+  if (game.isThreefoldRepetition()) return { title: 'Draw', detail: 'Threefold repetition.' };
+  if (game.isDrawByFiftyMoves()) return { title: 'Draw', detail: 'Fifty-move rule.' };
+  return null;
+}
+
+function canMove(result = outcome()) {
+  return !result && !pending && (status === 'local' || (status === 'connected' && game.turn() === room.side));
+}
+
+function renderBoard(result) {
+  const available = canMove(result);
+  const targets = new Map(choices.map((move) => [move.to, move]));
+  const last = moves.at(-1);
+  const checked = game.isCheck() ? game.turn() : null;
+  const edgeFile = flipped ? 'h' : 'a';
+  const edgeRank = flipped ? '8' : '1';
+
+  for (const [square, { button, piece, rankLabel, fileLabel }] of squares) {
+    const [file, rank] = square;
+    const occupant = game.get(square);
+    const target = targets.get(square);
+    const isDark = (files.indexOf(file) + Number(rank)) % 2 === 1;
+    button.className = 'square';
+    button.classList.toggle('dark', isDark);
+    button.classList.toggle('last', last?.from === square || last?.to === square);
+    button.classList.toggle('selected', selected === square);
+    button.classList.toggle('check', occupant?.type === 'k' && occupant.color === checked);
+    button.classList.toggle('target', Boolean(target));
+    button.classList.toggle('capture', Boolean(target?.captured));
+    button.setAttribute('aria-disabled', String(!(available && (target || occupant?.color === game.turn()))));
+    button.setAttribute('aria-label', [
+      square,
+      occupant ? colors[occupant.color] + ' ' + pieceNames[occupant.type] : 'empty',
+      selected === square ? 'selected' : '',
+      target ? (target.captured ? 'can capture' : 'legal move') : '',
+    ].filter(Boolean).join(', '));
+    button.tabIndex = focused === square ? 0 : -1;
+    piece.textContent = occupant ? symbols[occupant.type] : '';
+    piece.className = 'piece ' + (occupant?.color === 'w' ? 'white' : 'black');
+    rankLabel.textContent = file === edgeFile ? rank : '';
+    fileLabel.textContent = rank === edgeRank ? file : '';
+  }
+}
+
+function renderPlayers(result) {
+  const showTurn = room && !result && (status === 'local' || status === 'connected' || moves.length);
+  for (const [id, color] of [['top-player', flipped ? 'w' : 'b'], ['bottom-player', flipped ? 'b' : 'w']]) {
+    const row = element(id);
+    row.dataset.color = color;
+    row.dataset.turn = String(Boolean(showTurn && game.turn() === color));
+    row.querySelector('strong').textContent = colors[color] + (room?.side === color ? ' · You' : '');
+    const captured = moves.filter((move) => move.color === color && move.captured);
+    const capturedLabel = row.querySelector('.captured');
+    capturedLabel.textContent = captured.map((move) => symbols[move.captured]).join('');
+    capturedLabel.setAttribute('aria-label', 'Captured: ' + (captured.map((move) => pieceNames[move.captured]).join(', ') || 'none'));
+  }
+}
+
+function renderHistory() {
+  if (visibleMoves === moves && movesList.dataset.count === String(moves.length)) return;
+  visibleMoves = moves;
+  movesList.dataset.count = String(moves.length);
+  const rows = document.createDocumentFragment();
+  for (let index = 0; index < moves.length; index += 2) {
+    const row = document.createElement('li');
+    for (const value of [String(index / 2 + 1), moves[index].san, moves[index + 1]?.san ?? '']) {
+      const cell = document.createElement('span');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    rows.append(row);
+  }
+  movesList.replaceChildren(rows);
+  movesList.scrollTop = movesList.scrollHeight;
+  element('empty-moves').hidden = moves.length > 0;
+  element('copy-pgn').disabled = !moves.length && !resigned;
+}
+
+const statusCopy = {
+  idle: ['Two-player chess', 'Play with a friend', 'Create a private room and send the invite link to your opponent.'],
+  starting: ['Connecting', 'Opening your room', 'Connecting to the multiplayer service.'],
+  listening: ['Waiting for a player', 'Your room is ready', 'Copy the invite link and send it to your opponent.'],
+  joining: ['Connecting', 'Joining the room', 'Connecting to your opponent.'],
+  retrying: ['Reconnecting', 'Waiting for the host', 'Keep this tab open while we retry. Ask your friend to open their room.'],
+  reconnecting: ['Reconnecting', 'Restoring the connection', 'Keep this tab open while we reconnect to the multiplayer service.'],
+  'opponent-away': ['Opponent disconnected', 'Waiting for your opponent', 'They can reopen the invite in the same tab to resume the game.'],
+  taken: ['Waiting for the room', 'Room open in another tab', 'Close the other host tab if you want to continue here.'],
+  full: ['Room full', 'This room is full', 'Ask your friend to create a new room.'],
+  unsupported: ['Multiplayer unavailable', 'Could not start multiplayer', 'Try opening Chess Room in a current browser with WebRTC support.'],
+};
+
+function renderRoom(result) {
+  let [label, title, detail] = statusCopy[status] ?? [];
+  const playing = status === 'local' || status === 'connected';
+  if (playing) {
+    label = status === 'local' ? 'On this device' : 'Both players connected';
+    title = colors[game.turn()] + ' to move';
+    detail = game.isCheck() ? colors[game.turn()] + ' is in check.' : 'Select a piece to see where it can move.';
+    if (status === 'connected') {
+      title = pending ? 'Sending your move' : (game.turn() === room.side ? 'Your move' : 'Opponent’s move');
+      if (game.isCheck()) detail = game.turn() === room.side ? 'You’re in check.' : 'Your opponent is in check.';
+      else if (game.turn() !== room.side) detail = 'Waiting for ' + colors[game.turn()].toLowerCase() + ' to play.';
+    }
+    if (result) ({ title, detail } = result);
+    if (result && status === 'connected' && rematch[room.side]) detail = 'Waiting for your opponent to accept the rematch.';
+  }
+
+  element('network').dataset.state = status === 'local' || status === 'idle' ? 'idle'
+    : status === 'connected' ? 'connected' : ['full', 'unsupported'].includes(status) ? 'error' : 'waiting';
+  element('network-label').textContent = label;
+  if (element('room-title').textContent !== title) element('room-title').textContent = title;
+  element('room-detail').textContent = detail;
+  element('intro-text').textContent = room?.side ? 'Private room · You play ' + colors[room.side].toLowerCase() + '.'
+    : status === 'local' ? 'Two players on this device.' : 'Invite a friend to play online.';
+  document.querySelector('.workspace').dataset.lobby = String(!playing && !moves.length);
+  element('lobby-controls').hidden = status !== 'idle';
+  element('game-controls').hidden = status === 'idle';
+  element('copy-invite').hidden = room?.side !== 'w' || !['listening', 'opponent-away', 'connected'].includes(status);
+  element('leave').textContent = status === 'local' ? 'Back to lobby' : 'Leave room';
+  element('resign').hidden = !playing || !!result;
+  element('resign').disabled = pending;
+  const rematchButton = element('rematch');
+  rematchButton.hidden = !playing || !result;
+  rematchButton.disabled = Boolean(pending || rematch[room?.side]);
+  rematchButton.textContent = rematch[room?.side] ? 'Rematch requested' : rematch[opposite(room?.side)] ? 'Accept rematch' : 'Play again';
+  element('copy-pgn').disabled = !moves.length && !resigned;
+}
+
+function render() {
+  const result = outcome();
+  renderBoard(result);
+  renderPlayers(result);
+  renderHistory();
+  renderRoom(result);
+}
+
+function clearSelection() {
+  selected = null;
+  choices = [];
+  if (promotionDialog.open) promotionDialog.close();
+}
+
+function chooseSquare(square) {
+  if (!canMove()) return;
+  const destinations = choices.filter((move) => move.to === square);
+  if (destinations.length > 1) {
+    const options = element('promotion-options');
+    options.replaceChildren(...destinations.map((move) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-outline';
+      button.setAttribute('aria-label', 'Promote to ' + pieceNames[move.promotion]);
+      button.textContent = symbols[move.promotion];
+      button.addEventListener('click', () => submit({ type: 'move', from: move.from, to: move.to, promotion: move.promotion }));
+      return button;
+    }));
+    promotionDialog.showModal();
+  } else if (destinations.length === 1) {
+    submit({ type: 'move', from: selected, to: square });
+  } else {
+    selected = selected !== square && game.get(square)?.color === game.turn() ? square : null;
+    choices = selected ? game.moves({ square: selected, verbose: true }) : [];
+    renderBoard(null);
+  }
+}
+
+board.addEventListener('click', (event) => {
+  const square = event.target.closest('button')?.dataset.square;
+  if (square) chooseSquare(square);
+});
+board.addEventListener('focusin', (event) => {
+  const square = event.target.dataset.square;
+  if (!square || square === focused) return;
+  squares.get(focused).button.tabIndex = -1;
+  focused = square;
+  squares.get(focused).button.tabIndex = 0;
+});
+board.addEventListener('keydown', (event) => {
+  const steps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowUp: [0, 1] };
+  const step = steps[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const direction = flipped ? -1 : 1;
+  const file = files.indexOf(focused[0]) + step[0] * direction;
+  const rank = Number(focused[1]) + step[1] * direction;
+  if (files[file] && rank >= 1 && rank <= 8) squares.get(files[file] + rank).button.focus();
+});
+
+function snapshot() {
+  return { type: 'state', round, moves: moves.map((move) => move.san), resigned, rematch };
+}
+
+function restore(state) {
+  if (!Array.isArray(state?.moves) || state.moves.length > 20000 || !Number.isSafeInteger(state.round) || state.round < 1) return false;
+  if (![null, 'w', 'b'].includes(state.resigned)) return false;
+  const restoredGame = new Chess();
+  const restoredMoves = [];
+  try {
+    for (const san of state.moves) {
+      if (typeof san !== 'string' || san.length > 8) return false;
+      restoredMoves.push(restoredGame.move(san, { strict: true }));
+    }
+  } catch {
+    return false;
+  }
+  game = restoredGame;
+  moves = restoredMoves;
+  round = state.round;
+  resigned = state.resigned;
+  rematch = { w: state.rematch?.w === true, b: state.rematch?.b === true };
+  return true;
+}
+
+function resetGame() {
+  game = new Chess();
+  moves = [];
+  resigned = null;
+  rematch = { w: false, b: false };
+}
+
+function save() {
+  if (!room?.side) return;
+  try { sessionStorage.setItem(storageKey, JSON.stringify({ room, state: snapshot() })); } catch { /* Storage may be disabled. */ }
+}
+
+function readSave() {
+  try { return JSON.parse(sessionStorage.getItem(storageKey)); } catch { return null; }
+}
+
+function applyAction(action, side) {
+  const result = outcome();
+  if (action.type === 'rematch' && result) {
+    rematch[side] = true;
+    if ((rematch.w && rematch.b) || status === 'local') {
+      round += 1;
+      resetGame();
+    }
+  } else if (action.type === 'resign' && !result) {
+    resigned = side;
+  } else if (action.type === 'move' && !result && side === game.turn()) {
+    if (!squares.has(action.from) || !squares.has(action.to)) return;
+    if (action.promotion !== undefined && !['q', 'r', 'b', 'n'].includes(action.promotion)) return;
+    try {
+      moves.push(game.move({ from: action.from, to: action.to, promotion: action.promotion }));
+    } catch {
+      return;
+    }
+  }
+  clearSelection();
+}
+
+function clearPending() {
+  clearTimeout(requestTimer);
+  pending = false;
+}
+
+function submit(action) {
+  if (pending || !['local', 'connected'].includes(status)) return;
+  if (status === 'local' || room.side === 'w') {
+    applyAction(action, room.side ?? game.turn());
+    save();
+    link?.send(snapshot());
+  } else {
+    if (!link.send({ ...action, round, ply: moves.length })) return;
+    pending = true;
+    clearSelection();
+    requestTimer = setTimeout(() => {
+      if (!pending) return;
+      connectRoom(room, snapshot());
+    }, 6000);
+  }
+  render();
+}
+
+function receive(message) {
+  if (room.side === 'w') {
+    if (message.round === round && message.ply === moves.length) applyAction(message, 'b');
+    save();
+    link.send(snapshot());
+  } else {
+    if (message.type !== 'state' || !restore(message)) return;
+    clearPending();
+    clearSelection();
+    save();
+  }
+  render();
+}
+
+function connectRoom(nextRoom, state) {
+  link?.stop();
+  clearPending();
+  clearSelection();
+  room = nextRoom;
+  round = 1;
+  if (!restore(state)) resetGame();
+  flipped = room.side === 'b';
+  positionBoard();
+  save();
+
+  link = new RoomLink({
+    ...room,
+    acceptGuest(token) {
+      if (room.guestToken && room.guestToken !== token) return false;
+      room.guestToken = token;
+      save();
+      return true;
+    },
+    onMessage: receive,
+    onStatus(next) {
+      status = next;
+      if (next === 'connected' && room.side === 'w') link.send(snapshot());
+      if (next !== 'connected') {
+        clearPending();
+        clearSelection();
+      }
+      render();
+    },
+  });
+  link.start();
+}
+
+function join(code) {
+  const stored = readSave();
+  const previous = stored?.room?.side === 'b' && stored.room.code === code ? stored : null;
+  const url = new URL(location.href);
+  url.hash = 'room=' + code;
+  history.replaceState(null, '', url);
+  connectRoom(previous?.room ?? { side: 'b', code, token: randomCode() }, previous?.state);
+}
+
+function leave() {
+  link?.stop();
+  link = null;
+  room = null;
+  status = 'idle';
+  round = 1;
+  flipped = false;
+  clearPending();
+  clearSelection();
+  resetGame();
+  try { sessionStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+  const url = new URL(location.href);
+  url.hash = '';
+  history.replaceState(null, '', url);
+  positionBoard();
+  render();
+  element('create-room').focus();
+}
+
+function confirmAction(title, detail, actionLabel, action) {
+  const dialog = element('confirm-dialog');
+  element('confirm-title').textContent = title;
+  element('confirm-detail').textContent = detail;
+  element('confirm-action').textContent = actionLabel;
+  dialog.returnValue = '';
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'confirm') action();
+  }, { once: true });
+  dialog.showModal();
+}
+
+function showToast(message) {
+  clearTimeout(toastTimer);
+  element('toast').textContent = message;
+  toastTimer = setTimeout(() => { element('toast').textContent = ''; }, 2700);
+}
+
+async function copy(value, title, confirmation) {
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast(confirmation);
+  } catch {
+    const field = element('copy-text');
+    element('copy-title').textContent = title;
+    field.value = value;
+    element('copy-dialog').showModal();
+    field.select();
+  }
+}
+
+element('create-room').addEventListener('click', () => connectRoom({ side: 'w', code: randomCode() }));
+element('join-room').addEventListener('click', () => {
+  element('join-error').textContent = '';
+  element('join-dialog').showModal();
+});
+element('join-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const raw = element('invite-input').value.trim();
+  const code = raw.match(/#room=([0-9a-f]{32})$/)?.[1] ?? raw;
+  if (!roomCode.test(code)) {
+    element('join-error').textContent = 'Enter the invite link or room code from your friend.';
+    return;
+  }
+  element('join-dialog').close();
+  join(code);
+});
+element('local-game').addEventListener('click', () => {
+  room = { side: null };
+  status = 'local';
+  render();
+  squares.get(focused).button.focus({ preventScroll: true });
+});
+element('flip').addEventListener('click', () => {
+  flipped = !flipped;
+  positionBoard();
+  const result = outcome();
+  renderBoard(result);
+  renderPlayers(result);
+});
+element('copy-invite').addEventListener('click', () => {
+  const url = new URL(location.href);
+  url.hash = 'room=' + room.code;
+  copy(url.href, 'Invite link', 'Invite link copied.');
+});
+element('copy-pgn').addEventListener('click', () => {
+  const result = outcome();
+  const value = !result ? '*' : result.winner === 'w' ? '1-0' : result.winner === 'b' ? '0-1' : '1/2-1/2';
+  game.setHeader('Result', value);
+  copy(game.pgn(), 'Game notation (PGN)', 'Game notation copied.');
+});
+element('resign').addEventListener('click', () => {
+  const color = colors[room.side ?? game.turn()];
+  confirmAction('Resign from this game?', color + ' will concede the game.', 'Resign', () => submit({ type: 'resign' }));
+});
+element('rematch').addEventListener('click', () => submit({ type: 'rematch' }));
+function returnToLobby() {
+  if (moves.length && !outcome()) {
+    confirmAction('Leave this game?', 'The current game will end for you.', 'Leave game', leave);
+  } else {
+    leave();
+  }
+}
+element('leave').addEventListener('click', returnToLobby);
+document.querySelector('.wordmark').addEventListener('click', (event) => {
+  if (!room || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  returnToLobby();
+});
+for (const button of document.querySelectorAll('[data-close]')) {
+  button.addEventListener('click', () => button.closest('dialog').close());
+}
+
+function openFromAddress() {
+  const code = location.hash.match(/^#room=([0-9a-f]{32})$/)?.[1];
+  const previous = readSave();
+  if (code) join(code);
+  else if (previous?.room?.side === 'w' && roomCode.test(previous.room.code)) connectRoom(previous.room, previous.state);
+  else {
+    positionBoard();
+    render();
+  }
+}
+
+window.addEventListener('pagehide', () => link?.stop());
+window.addEventListener('pageshow', (event) => { if (event.persisted && room?.side) openFromAddress(); });
+openFromAddress();

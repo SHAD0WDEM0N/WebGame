@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161319">
+  <meta name="description" content="Play a private game of chess with a friend. Create a room and share the invite link.">
+  <title>Chess Room</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./vendor/peerjs.min.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="Chess Room home">
+        <span class="brand-piece" aria-hidden="true">♞</span>
+        <span>Chess Room</span>
+      </a>
+      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Two-player chess</span></div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="intro">
+      <div>
+        <h1>The chessboard</h1>
+        <p id="intro-text">Invite a friend to play online.</p>
+      </div>
+      <button class="button button-quiet flip-button" id="flip" type="button"><span aria-hidden="true">⇅</span> Flip board</button>
+    </div>
+
+    <div class="layout">
+      <section class="play-area" aria-label="Chessboard">
+        <div class="player" id="top-player">
+          <span class="player-piece" aria-hidden="true">♚</span>
+          <div class="player-label"><strong></strong><span class="captured" aria-label="Captured pieces"></span></div>
+          <span class="turn-indicator">To move</span>
+        </div>
+        <div class="board-frame">
+          <div class="board" id="board" role="group" aria-label="Chessboard. Use arrow keys to navigate and Enter to select a square."></div>
+        </div>
+        <div class="player" id="bottom-player">
+          <span class="player-piece" aria-hidden="true">♚</span>
+          <div class="player-label"><strong></strong><span class="captured" aria-label="Captured pieces"></span></div>
+          <span class="turn-indicator">To move</span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Game controls">
+        <section class="card room-card" aria-labelledby="room-title">
+          <div class="room-icon" aria-hidden="true">♜</div>
+          <h2 id="room-title" aria-live="polite">Play with a friend</h2>
+          <p id="room-detail">Create a private room and send the invite link to your opponent.</p>
+          <div class="stack" id="lobby-controls">
+            <button class="button button-primary" id="create-room" type="button">Create room <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="join-room" type="button">Join with a link</button>
+            <button class="link-button" id="local-game" type="button">Play on this device</button>
+          </div>
+          <div class="stack" id="game-controls" hidden>
+            <button class="button button-primary" id="copy-invite" type="button" hidden>Copy invite link <span aria-hidden="true">↗</span></button>
+            <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
+            <div class="game-actions">
+              <button class="link-button" id="resign" type="button" hidden>Resign</button>
+              <button class="link-button" id="leave" type="button">Leave room</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card moves-card" aria-labelledby="moves-title">
+          <div class="moves-heading">
+            <h2 id="moves-title">Move history</h2>
+            <button class="link-button" id="copy-pgn" type="button" disabled>Copy PGN</button>
+          </div>
+          <div class="move-columns" aria-hidden="true"><span>#</span><span>White</span><span>Black</span></div>
+          <p class="empty-moves" id="empty-moves">Moves will appear here.</p>
+          <ol class="moves" id="moves"></ol>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="join-dialog" aria-labelledby="join-title">
+    <form id="join-form">
+      <h2 id="join-title">Join a room</h2>
+      <label for="invite-input">Invite link</label>
+      <input id="invite-input" type="text" autocomplete="off" spellcheck="false" placeholder="Paste the link your friend sent" required>
+      <p id="join-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Join room</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="promotion-dialog" aria-labelledby="promotion-title">
+    <h2 id="promotion-title">Promote pawn</h2>
+    <div class="promotion-options" id="promotion-options"></div>
+    <button class="button button-outline" type="button" data-close>Cancel</button>
+  </dialog>
+
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-detail"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" value="cancel" autofocus>Cancel</button>
+        <button class="button button-primary" id="confirm-action" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="copy-dialog" aria-labelledby="copy-title">
+    <h2 id="copy-title"></h2>
+    <textarea id="copy-text" aria-labelledby="copy-title" readonly></textarea>
+    <button class="button button-outline" type="button" data-close>Done</button>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <noscript><p class="noscript">Enable JavaScript to play Chess Room.</p></noscript>
+</body>
+</html>
