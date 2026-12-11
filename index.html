@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#161319">
-  <meta name="description" content="Play chess online with a friend. Create a room and share its six-character code.">
+  <meta name="description" content="Play chess against a bot or invite a friend with a six-character room code.">
   <title>Chess Room</title>
-  <link rel="stylesheet" href="./styles.css?v=2">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script defer src="./vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=2"></script>
+  <script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body>
   <header class="masthead">
@@ -17,7 +17,7 @@
         <span class="brand-piece" aria-hidden="true">♞</span>
         <span>Chess Room</span>
       </a>
-      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Two-player chess</span></div>
+      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Ready to play</span></div>
     </div>
   </header>
 
@@ -25,7 +25,7 @@
     <div class="intro">
       <div>
         <h1>The chessboard</h1>
-        <p id="intro-text">Invite a friend to play online.</p>
+        <p id="intro-text">Play online with a friend or challenge the bot.</p>
       </div>
       <button class="button button-quiet flip-button" id="flip" type="button"><span aria-hidden="true">⇅</span> Flip board</button>
     </div>
@@ -50,11 +50,12 @@
       <aside class="sidebar" aria-label="Game controls">
         <section class="card room-card" aria-labelledby="room-title">
           <div class="room-icon" aria-hidden="true">♜</div>
-          <h2 id="room-title" aria-live="polite">Play with a friend</h2>
-          <p id="room-detail">Create a room and share the code with a friend.</p>
+          <h2 id="room-title" aria-live="polite">Start a game</h2>
+          <p id="room-detail">Share a room code to play online, or choose a bot difficulty to play solo.</p>
           <div class="stack" id="lobby-controls">
             <button class="button button-primary" id="create-room" type="button">Create room <span aria-hidden="true">↗</span></button>
             <button class="button button-outline" id="join-room" type="button">Join room</button>
+            <button class="button button-outline" id="bot-game" type="button">Play vs bot</button>
             <button class="link-button" id="local-game" type="button">Play on this device</button>
           </div>
           <div class="stack" id="game-controls" hidden>
@@ -98,6 +99,31 @@
       <div class="dialog-actions">
         <button class="button button-outline" type="button" data-close>Cancel</button>
         <button class="button button-primary" type="submit">Join room</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="bot-dialog" aria-labelledby="bot-title">
+    <form id="bot-form">
+      <h2 id="bot-title">Play vs bot</h2>
+      <fieldset class="difficulty-options">
+        <legend>Difficulty</legend>
+        <label class="difficulty-choice">
+          <input type="radio" name="difficulty" value="easy">
+          <span><strong>Easy</strong><small>Mixes in weaker moves.</small></span>
+        </label>
+        <label class="difficulty-choice">
+          <input type="radio" name="difficulty" value="medium" checked>
+          <span><strong>Medium</strong><small>Considers your next reply.</small></span>
+        </label>
+        <label class="difficulty-choice">
+          <input type="radio" name="difficulty" value="hard">
+          <span><strong>Hard</strong><small>Looks further ahead.</small></span>
+        </label>
+      </fieldset>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Start game</button>
       </div>
     </form>
   </dialog>

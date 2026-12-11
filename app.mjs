@@ -9,6 +9,7 @@ const ranks = '87654321';
 const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 const colors = { w: 'White', b: 'Black' };
+const difficultyNames = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const opposite = (side) => side === 'w' ? 'b' : 'w';
 const storageKey = 'chess-room-v1';
 const promotionDialog = element('promotion-dialog');
@@ -29,6 +30,7 @@ let pending = false;
 let requestTimer;
 let toastTimer;
 let visibleMoves;
+let botWorker;
 
 const squares = new Map();
 for (const rank of ranks) {
@@ -67,7 +69,11 @@ function outcome() {
 }
 
 function canMove(result = outcome()) {
-  return !result && !pending && (status === 'local' || (status === 'connected' && game.turn() === room.side));
+  return !result && !pending && (status === 'local' || (isPlaying() && game.turn() === room.side));
+}
+
+function isPlaying() {
+  return status === 'local' || status === 'connected' || status === 'bot';
 }
 
 function renderBoard(result) {
@@ -106,12 +112,13 @@ function renderBoard(result) {
 }
 
 function renderPlayers(result) {
-  const showTurn = room && !result && (status === 'local' || status === 'connected' || moves.length);
+  const showTurn = room && !result && (isPlaying() || moves.length);
   for (const [id, color] of [['top-player', flipped ? 'w' : 'b'], ['bottom-player', flipped ? 'b' : 'w']]) {
     const row = element(id);
     row.dataset.color = color;
     row.dataset.turn = String(Boolean(showTurn && game.turn() === color));
-    row.querySelector('strong').textContent = colors[color] + (room?.side === color ? ' · You' : '');
+    const name = room?.side === color ? ' · You' : status === 'bot' ? ' · Bot' : '';
+    row.querySelector('strong').textContent = colors[color] + name;
     const captured = moves.filter((move) => move.color === color && move.captured);
     const capturedLabel = row.querySelector('.captured');
     capturedLabel.textContent = captured.map((move) => symbols[move.captured]).join('');
@@ -140,7 +147,7 @@ function renderHistory() {
 }
 
 const statusCopy = {
-  idle: ['Two-player chess', 'Play with a friend', 'Create a room and share the code with a friend.'],
+  idle: ['Ready to play', 'Start a game', 'Share a room code to play online, or choose a bot difficulty to play solo.'],
   starting: ['Connecting', 'Opening your room', 'Connecting to the multiplayer service.'],
   listening: ['Waiting for a player', 'Your room is ready', 'Ask your friend to open this page, click Join room and enter this code.'],
   joining: ['Connecting', 'Joining the room', 'Connecting to your opponent.'],
@@ -155,7 +162,8 @@ const statusCopy = {
 
 function renderRoom(result) {
   let [label, title, detail] = statusCopy[status] ?? [];
-  const playing = status === 'local' || status === 'connected';
+  const playing = isPlaying();
+  const vsBot = status === 'bot';
   if (playing) {
     label = status === 'local' ? 'On this device' : 'Both players connected';
     title = colors[game.turn()] + ' to move';
@@ -165,26 +173,39 @@ function renderRoom(result) {
       if (game.isCheck()) detail = game.turn() === room.side ? 'You’re in check.' : 'Your opponent is in check.';
       else if (game.turn() !== room.side) detail = 'Waiting for ' + colors[game.turn()].toLowerCase() + ' to play.';
     }
+    if (vsBot) {
+      label = 'Bot · ' + difficultyNames[room.difficulty];
+      if (game.turn() === room.side) {
+        title = 'Your move';
+        if (game.isCheck()) detail = 'You’re in check.';
+      } else {
+        title = 'Bot is thinking…';
+        detail = 'The board will update when the bot moves.';
+      }
+    }
     if (result) ({ title, detail } = result);
     if (result && status === 'connected' && rematch[room.side]) detail = 'Waiting for your opponent to accept the rematch.';
   }
 
-  element('network').dataset.state = status === 'local' || status === 'idle' ? 'idle'
+  element('network').dataset.state = status === 'local' || status === 'idle' || vsBot ? 'idle'
     : status === 'connected' ? 'connected' : ['full', 'unsupported', 'not-found'].includes(status) ? 'error' : 'waiting';
   element('network-label').textContent = label;
   if (element('room-title').textContent !== title) element('room-title').textContent = title;
   element('room-detail').textContent = detail;
-  element('intro-text').textContent = room?.side ? 'Online room · You play ' + colors[room.side].toLowerCase() + '.'
-    : status === 'local' ? 'Two players on this device.' : 'Invite a friend to play online.';
+  let intro = 'Play online with a friend or challenge the bot.';
+  if (vsBot) intro = 'You play White against the bot.';
+  else if (room?.side) intro = 'Online room · You play ' + colors[room.side].toLowerCase() + '.';
+  else if (status === 'local') intro = 'Two players on this device.';
+  element('intro-text').textContent = intro;
   document.querySelector('.workspace').dataset.lobby = String(!playing && !moves.length);
   element('lobby-controls').hidden = status !== 'idle';
   element('game-controls').hidden = status === 'idle';
-  const canShare = room?.side === 'w' && ['listening', 'opponent-away', 'connected'].includes(status);
+  const canShare = room?.code && room.side === 'w' && ['listening', 'opponent-away', 'connected'].includes(status);
   element('room-share').hidden = !canShare;
   element('room-code').textContent = canShare ? room.code : '';
   element('copy-invite').hidden = !canShare;
   element('edit-code').hidden = status !== 'not-found';
-  element('leave').textContent = status === 'local' ? 'Back to lobby' : 'Leave room';
+  element('leave').textContent = status === 'local' || vsBot ? 'Back to lobby' : 'Leave room';
   element('resign').hidden = !playing || !!result;
   element('resign').disabled = pending;
   const rematchButton = element('rematch');
@@ -287,7 +308,7 @@ function resetGame() {
 }
 
 function save() {
-  if (!room?.side) return;
+  if (!room?.code) return;
   try { sessionStorage.setItem(storageKey, JSON.stringify({ room, state: snapshot() })); } catch { /* Storage may be disabled. */ }
 }
 
@@ -299,7 +320,7 @@ function applyAction(action, side) {
   const result = outcome();
   if (action.type === 'rematch' && result) {
     rematch[side] = true;
-    if ((rematch.w && rematch.b) || status === 'local') {
+    if ((rematch.w && rematch.b) || status === 'local' || status === 'bot') {
       round += 1;
       resetGame();
     }
@@ -322,9 +343,42 @@ function clearPending() {
   pending = false;
 }
 
+function stopBot() {
+  botWorker?.terminate();
+  botWorker = undefined;
+}
+
+function playBotTurn() {
+  if (status !== 'bot' || game.turn() === room.side || outcome() || botWorker) return;
+
+  function finish(move) {
+    stopBot();
+    if (status !== 'bot' || game.turn() === room.side || outcome()) return;
+    if (!move) {
+      [move] = game.moves({ verbose: true });
+      showToast('The bot couldn’t search and played a legal move.');
+    }
+    if (move) applyAction({ type: 'move', from: move.from, to: move.to, promotion: move.promotion }, game.turn());
+    render();
+  }
+
+  try {
+    const worker = new Worker(new URL('./bot.mjs?v=3', import.meta.url), { type: 'module' });
+    botWorker = worker;
+    worker.addEventListener('message', ({ data }) => { if (worker === botWorker) finish(data); });
+    worker.addEventListener('error', (event) => {
+      event.preventDefault();
+      if (worker === botWorker) finish(null);
+    });
+    worker.postMessage({ history: moves.map((move) => move.san), difficulty: room.difficulty });
+  } catch {
+    finish(null);
+  }
+}
+
 function submit(action) {
-  if (pending || !['local', 'connected'].includes(status)) return;
-  if (status === 'local' || room.side === 'w') {
+  if (pending || !isPlaying()) return;
+  if (status !== 'connected' || room.side === 'w') {
     applyAction(action, room.side ?? game.turn());
     save();
     link?.send(snapshot());
@@ -338,6 +392,10 @@ function submit(action) {
     }, 6000);
   }
   render();
+  if (status === 'bot') {
+    if (outcome()) stopBot();
+    else playBotTurn();
+  }
 }
 
 function receive(message) {
@@ -355,6 +413,7 @@ function receive(message) {
 }
 
 function connectRoom(nextRoom, state, onCodeTaken) {
+  stopBot();
   link?.stop();
   clearPending();
   clearSelection();
@@ -406,6 +465,7 @@ function join(code) {
 }
 
 function leave() {
+  stopBot();
   link?.stop();
   link = null;
   room = null;
@@ -490,11 +550,20 @@ element('join-form').addEventListener('submit', (event) => {
   element('join-dialog').close();
   join(code);
 });
-element('local-game').addEventListener('click', () => {
-  room = { side: null };
-  status = 'local';
+function startSolo(difficulty) {
+  room = difficulty ? { side: 'w', difficulty } : { side: null };
+  status = difficulty ? 'bot' : 'local';
   render();
   squares.get(focused).button.focus({ preventScroll: true });
+}
+
+element('local-game').addEventListener('click', () => startSolo());
+element('bot-game').addEventListener('click', () => element('bot-dialog').showModal());
+element('bot-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const difficulty = new FormData(event.currentTarget).get('difficulty');
+  element('bot-dialog').close();
+  startSolo(difficulty);
 });
 element('flip').addEventListener('click', () => {
   flipped = !flipped;
@@ -552,8 +621,15 @@ function openFromAddress() {
   }
 }
 
-window.addEventListener('pagehide', () => link?.stop());
-window.addEventListener('pageshow', (event) => { if (event.persisted && room?.side) openFromAddress(); });
+window.addEventListener('pagehide', () => {
+  link?.stop();
+  stopBot();
+});
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  if (status === 'bot') playBotTurn();
+  else if (room?.code) openFromAddress();
+});
 window.addEventListener('hashchange', () => {
   const code = codeFromAddress();
   if (code && code !== room?.code) join(code);

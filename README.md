@@ -2,6 +2,8 @@
 
 A browser chess game for two people. Click **Create room** and share the six-character code. Your friend opens the same site, clicks **Join room**, and enters the code. The host plays White and the guest plays Black. You can also share a direct invite link or play on one device.
 
+For a solo game, choose **Play vs bot** and select **Easy**, **Medium**, or **Hard**. You play White. The bot calculates its moves in your browser, so solo play needs no room or multiplayer connection.
+
 The game validates legal moves, including castling, en passant and promotion. It detects checkmate, stalemate, insufficient material, threefold repetition and the fifty-move draw. Move history can be copied as PGN.
 
 ## Publish to GitHub Pages
