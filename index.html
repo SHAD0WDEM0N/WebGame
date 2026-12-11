@@ -7,9 +7,9 @@
   <meta name="description" content="Play chess against a bot or invite a friend with a six-character room code.">
   <title>Chess Room</title>
   <link rel="preload" as="image" href="./assets/staunton-pieces.webp">
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
   <script defer src="./vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=5"></script>
+  <script type="module" src="./app.mjs?v=6"></script>
 </head>
 <body>
   <header class="masthead">
@@ -37,6 +37,7 @@
           <span class="player-piece" aria-hidden="true"><span class="piece-art"></span></span>
           <div class="player-label"><strong></strong><span class="captured" aria-label="Captured pieces"></span></div>
           <span class="turn-indicator">To move</span>
+          <span class="player-clock" role="timer" hidden></span>
         </div>
         <div class="board-frame">
           <div class="board" id="board" role="group" aria-label="Chessboard. Use arrow keys to navigate and Enter to select a square."></div>
@@ -45,6 +46,7 @@
           <span class="player-piece" aria-hidden="true"><span class="piece-art"></span></span>
           <div class="player-label"><strong></strong><span class="captured" aria-label="Captured pieces"></span></div>
           <span class="turn-indicator">To move</span>
+          <span class="player-clock" role="timer" hidden></span>
         </div>
       </section>
 
@@ -54,6 +56,15 @@
           <h2 id="room-title" aria-live="polite">Start a game</h2>
           <p id="room-detail">Share a room code to play online, or choose a bot difficulty to play solo.</p>
           <div class="stack" id="lobby-controls">
+            <div class="time-control">
+              <label for="time-control">Time per player</label>
+              <select id="time-control">
+                <option value="0">Untimed</option>
+                <option value="3">3 minutes</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+              </select>
+            </div>
             <button class="button button-primary" id="create-room" type="button">Create room <span aria-hidden="true">↗</span></button>
             <button class="button button-outline" id="join-room" type="button">Join room</button>
             <button class="button button-outline" id="bot-game" type="button">Play vs bot</button>
@@ -122,6 +133,15 @@
           <span><strong>Hard</strong><small>Looks further ahead.</small></span>
         </label>
       </fieldset>
+      <div class="time-control">
+        <label for="bot-time-control">Time per player</label>
+        <select id="bot-time-control">
+          <option value="0">Untimed</option>
+          <option value="3">3 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="10">10 minutes</option>
+        </select>
+      </div>
       <div class="dialog-actions">
         <button class="button button-outline" type="button" data-close>Cancel</button>
         <button class="button button-primary" type="submit">Start game</button>

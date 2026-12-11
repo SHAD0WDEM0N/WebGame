@@ -4,6 +4,8 @@ A browser chess game for two people. Click **Create room** and share the six-cha
 
 For a solo game, choose **Play vs bot** and select **Easy**, **Medium**, or **Hard**. You play White. The bot calculates its moves in your browser, so solo play needs no room or multiplayer connection.
 
+Choose **Time per player** before starting a game. The options are **Untimed**, **3 minutes**, **5 minutes**, and **10 minutes**. Each player gets the full amount, and only the active player's clock runs. Running out of time loses the game. The host sets the time for an online room. Online clocks pause when the players disconnect and resume when they reconnect. A rematch resets both clocks to the selected limit.
+
 The game validates legal moves, including castling, en passant and promotion. It detects checkmate, stalemate, insufficient material, threefold repetition and the fifty-move draw. Move history can be copied as PGN.
 
 ## Publish to GitHub Pages

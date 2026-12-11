@@ -1,4 +1,5 @@
 import { Chess } from './vendor/chess.mjs';
+import { ChessClock, timedMinutes } from './clock.mjs';
 import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from './room.mjs?v=2';
 
 const element = (id) => document.getElementById(id);
@@ -14,6 +15,9 @@ const difficultyNames = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const opposite = (side) => side === 'w' ? 'b' : 'w';
 const storageKey = 'chess-room-v1';
 const promotionDialog = element('promotion-dialog');
+const playerRows = [element('top-player'), element('bottom-player')];
+const timeControl = element('time-control');
+const botTimeControl = element('bot-time-control');
 
 let game = new Chess();
 let moves = [];
@@ -33,6 +37,8 @@ let toastTimer;
 let visibleMoves;
 let botWorker;
 let renderedPosition;
+let clock = null;
+let clockTimer;
 
 function pieceArt(code) {
   const icon = document.createElement('span');
@@ -130,6 +136,10 @@ reducedMotion.addEventListener('change', () => {
 });
 
 function outcome() {
+  if (clock?.expired) {
+    const winner = opposite(clock.expired);
+    return { title: colors[winner] + ' wins', detail: colors[clock.expired] + ' ran out of time.', winner };
+  }
   if (resigned) return { title: colors[opposite(resigned)] + ' wins', detail: colors[resigned] + ' resigned.', winner: opposite(resigned) };
   if (game.isCheckmate()) return { title: colors[opposite(game.turn())] + ' wins', detail: 'Checkmate.', winner: opposite(game.turn()) };
   if (game.isStalemate()) return { title: 'Draw', detail: 'Stalemate.' };
@@ -188,6 +198,7 @@ function renderPlayers(result) {
     const row = element(id);
     row.dataset.color = color;
     row.dataset.turn = String(Boolean(showTurn && game.turn() === color));
+    row.querySelector('.player-clock').setAttribute('aria-label', colors[color] + ' time remaining');
     row.querySelector('.player-piece .piece-art').dataset.piece = color + 'k';
     const name = room?.side === color ? ' · You' : status === 'bot' ? ' · Bot' : '';
     row.querySelector('strong').textContent = colors[color] + name;
@@ -195,6 +206,49 @@ function renderPlayers(result) {
     const capturedLabel = row.querySelector('.captured');
     capturedLabel.replaceChildren(...captured.map((move) => pieceArt(opposite(color) + move.captured)));
     capturedLabel.setAttribute('aria-label', 'Captured: ' + (captured.map((move) => pieceNames[move.captured]).join(', ') || 'none'));
+  }
+}
+
+function renderClocks() {
+  clearTimeout(clockTimer);
+  const now = performance.now();
+  for (const row of playerRows) {
+    const display = row.querySelector('.player-clock');
+    display.hidden = !clock;
+    row.querySelector('.turn-indicator').hidden = Boolean(clock);
+    if (!clock) continue;
+    const side = row.dataset.color;
+    const seconds = Math.ceil(clock.timeLeft(side, now) / 1000);
+    const formatted = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    if (display.textContent !== formatted) display.textContent = formatted;
+    display.dataset.active = String(clock.active === side);
+    display.dataset.low = String(seconds <= 10);
+  }
+  if (!clock?.active) return;
+  const remaining = clock.timeLeft(clock.active, now);
+  if (remaining > 0 || room?.side !== 'b') {
+    clockTimer = setTimeout(tickClock, Math.max(1, remaining % 1000 || Math.min(remaining, 1000)));
+  }
+}
+
+function expireTurn(now) {
+  if (room?.side === 'b' || !clock?.expire(now)) return false;
+  stopBot();
+  clearSelection();
+  return true;
+}
+
+function syncClock(now = performance.now()) {
+  if (room?.side === 'b' || !clock || expireTurn(now)) return;
+  clock.setTurn(isPlaying() && !outcome() ? game.turn() : null, now);
+}
+
+function tickClock() {
+  if (expireTurn(performance.now())) {
+    publishState();
+    render();
+  } else {
+    renderClocks();
   }
 }
 
@@ -215,7 +269,6 @@ function renderHistory() {
   movesList.replaceChildren(rows);
   movesList.scrollTop = movesList.scrollHeight;
   element('empty-moves').hidden = moves.length > 0;
-  element('copy-pgn').disabled = !moves.length && !resigned;
 }
 
 const statusCopy = {
@@ -284,7 +337,7 @@ function renderRoom(result) {
   rematchButton.hidden = !playing || !result;
   rematchButton.disabled = Boolean(pending || rematch[room?.side]);
   rematchButton.textContent = rematch[room?.side] ? 'Rematch requested' : rematch[opposite(room?.side)] ? 'Accept rematch' : 'Play again';
-  element('copy-pgn').disabled = !moves.length && !resigned;
+  element('copy-pgn').disabled = !moves.length && !result;
 }
 
 function render() {
@@ -301,6 +354,7 @@ function render() {
   const result = outcome();
   renderBoard(result);
   renderPlayers(result);
+  renderClocks();
   renderHistory();
   renderRoom(result);
   for (const origin of origins) animatePiece(origin);
@@ -359,12 +413,14 @@ board.addEventListener('keydown', (event) => {
 });
 
 function snapshot() {
-  return { type: 'state', round, moves: moves.map((move) => move.san), resigned, rematch };
+  return { type: 'state', round, moves: moves.map((move) => move.san), resigned, rematch, clock: clock?.snapshot(performance.now()) ?? null };
 }
 
 function restore(state) {
   if (!Array.isArray(state?.moves) || state.moves.length > 20000 || !Number.isSafeInteger(state.round) || state.round < 1) return false;
   if (![null, 'w', 'b'].includes(state.resigned)) return false;
+  const restoredClock = ChessClock.restore(state.clock, performance.now());
+  if (state.clock != null && !restoredClock) return false;
   const restoredGame = new Chess();
   const restoredMoves = [];
   try {
@@ -380,19 +436,28 @@ function restore(state) {
   round = state.round;
   resigned = state.resigned;
   rematch = { w: state.rematch?.w === true, b: state.rematch?.b === true };
+  clock = restoredClock;
   return true;
 }
 
-function resetGame() {
+function resetGame(minutes = clock?.minutes) {
   game = new Chess();
   moves = [];
   resigned = null;
   rematch = { w: false, b: false };
+  clock = timedMinutes.includes(minutes) ? new ChessClock(minutes) : null;
 }
 
-function save() {
+function save(state) {
   if (!room?.code) return;
-  try { sessionStorage.setItem(storageKey, JSON.stringify({ room, state: snapshot() })); } catch { /* Storage may be disabled. */ }
+  try { sessionStorage.setItem(storageKey, JSON.stringify({ room, state: state ?? snapshot() })); } catch { /* Storage may be disabled. */ }
+}
+
+function publishState() {
+  if (!room?.code) return;
+  const state = snapshot();
+  save(state);
+  link?.send(state);
 }
 
 function readSave() {
@@ -400,6 +465,8 @@ function readSave() {
 }
 
 function applyAction(action, side) {
+  const now = performance.now();
+  if (expireTurn(now)) return;
   const result = outcome();
   if (action.type === 'rematch' && result) {
     rematch[side] = true;
@@ -418,6 +485,7 @@ function applyAction(action, side) {
       return;
     }
   }
+  syncClock(now);
   clearSelection();
 }
 
@@ -463,8 +531,7 @@ function submit(action) {
   if (pending || !isPlaying()) return;
   if (status !== 'connected' || room.side === 'w') {
     applyAction(action, room.side ?? game.turn());
-    save();
-    link?.send(snapshot());
+    publishState();
   } else {
     if (!link.send({ ...action, round, ply: moves.length })) return;
     pending = true;
@@ -484,8 +551,7 @@ function submit(action) {
 function receive(message) {
   if (room.side === 'w') {
     if (message.round === round && message.ply === moves.length) applyAction(message, 'b');
-    save();
-    link.send(snapshot());
+    publishState();
   } else {
     if (message.type !== 'state' || !restore(message)) return;
     clearPending();
@@ -495,14 +561,15 @@ function receive(message) {
   render();
 }
 
-function connectRoom(nextRoom, state, onCodeTaken) {
+function connectRoom(nextRoom, state, { minutes = 0, onCodeTaken } = {}) {
   stopBot();
   link?.stop();
   clearPending();
   clearSelection();
   room = nextRoom;
   round = 1;
-  if (!restore(state)) resetGame();
+  if (!restore(state)) resetGame(minutes);
+  clock?.setTurn(null, performance.now());
   flipped = room.side === 'b';
   positionBoard();
   save();
@@ -525,13 +592,14 @@ function connectRoom(nextRoom, state, onCodeTaken) {
       status = next;
       if (next === 'connected') {
         room.joined = true;
-        save();
-        if (room.side === 'w') link.send(snapshot());
-      }
-      if (next !== 'connected') {
+      } else {
         clearPending();
         clearSelection();
+        if (room.side === 'b') clock?.setTurn(null, performance.now());
       }
+      syncClock();
+      if (next === 'connected' && room.side === 'w') publishState();
+      else save();
       render();
     },
   });
@@ -557,7 +625,7 @@ function leave() {
   flipped = false;
   clearPending();
   clearSelection();
-  resetGame();
+  resetGame(0);
   try { sessionStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
   const url = new URL(location.href);
   url.hash = '';
@@ -598,9 +666,9 @@ async function copy(value, title, confirmation) {
   }
 }
 
-function createRoom(retries = 3) {
-  const retry = retries ? () => createRoom(retries - 1) : undefined;
-  connectRoom({ side: 'w', code: newRoomCode() }, undefined, retry);
+function createRoom(minutes, retries = 3) {
+  const onCodeTaken = retries ? () => createRoom(minutes, retries - 1) : undefined;
+  connectRoom({ side: 'w', code: newRoomCode() }, undefined, { minutes, onCodeTaken });
 }
 
 const joinInput = element('invite-input');
@@ -617,7 +685,7 @@ function showJoinDialog(code = '') {
   joinInput.select();
 }
 
-element('create-room').addEventListener('click', () => createRoom());
+element('create-room').addEventListener('click', () => createRoom(Number(timeControl.value)));
 element('join-room').addEventListener('click', () => showJoinDialog());
 element('edit-code').addEventListener('click', () => showJoinDialog(room.code));
 joinInput.addEventListener('input', clearJoinError);
@@ -633,20 +701,25 @@ element('join-form').addEventListener('submit', (event) => {
   element('join-dialog').close();
   join(code);
 });
-function startSolo(difficulty) {
+function startSolo(minutes, difficulty) {
+  resetGame(minutes);
   room = difficulty ? { side: 'w', difficulty } : { side: null };
   status = difficulty ? 'bot' : 'local';
+  syncClock();
   render();
   squares.get(focused).button.focus({ preventScroll: true });
 }
 
-element('local-game').addEventListener('click', () => startSolo());
-element('bot-game').addEventListener('click', () => element('bot-dialog').showModal());
+element('local-game').addEventListener('click', () => startSolo(Number(timeControl.value)));
+element('bot-game').addEventListener('click', () => {
+  botTimeControl.value = timeControl.value;
+  element('bot-dialog').showModal();
+});
 element('bot-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const difficulty = new FormData(event.currentTarget).get('difficulty');
   element('bot-dialog').close();
-  startSolo(difficulty);
+  startSolo(Number(botTimeControl.value), difficulty);
 });
 element('flip').addEventListener('click', () => {
   flipped = !flipped;
@@ -654,6 +727,7 @@ element('flip').addEventListener('click', () => {
   const result = outcome();
   renderBoard(result);
   renderPlayers(result);
+  renderClocks();
 });
 element('copy-invite').addEventListener('click', () => {
   const url = new URL(location.href);
@@ -705,14 +779,28 @@ function openFromAddress() {
 }
 
 window.addEventListener('pagehide', () => {
+  if (room?.code && room.side === 'w') {
+    const now = performance.now();
+    expireTurn(now);
+    clock?.setTurn(null, now);
+    save();
+  }
+  clearTimeout(clockTimer);
   link?.stop();
   stopBot();
   stopPieceAnimations();
 });
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
-  if (status === 'bot') playBotTurn();
-  else if (room?.code) openFromAddress();
+  if (room?.code) {
+    openFromAddress();
+  } else {
+    tickClock();
+    if (status === 'bot') playBotTurn();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) tickClock();
 });
 window.addEventListener('hashchange', () => {
   const code = codeFromAddress();
