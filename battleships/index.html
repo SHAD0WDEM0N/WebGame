@@ -7,9 +7,9 @@
   <meta name="description" content="Place a hidden fleet and trade shots with a friend or a bot.">
   <title>Battleships · Table Games</title>
   <link rel="stylesheet" href="../styles.css?v=10">
-  <link rel="stylesheet" href="./battleships.css?v=1">
+  <link rel="stylesheet" href="./battleships.css?v=2">
   <script defer src="../vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=1"></script>
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body class="naval-page">
   <header class="masthead"><div class="masthead-inner">
@@ -30,6 +30,7 @@
           </section>
           <section id="fleet-panel" class="ocean-panel" aria-labelledby="fleet-title" hidden>
             <div class="ocean-heading"><h2 id="fleet-title">Your fleet</h2><span id="fleet-count"></span></div>
+            <p class="fleet-help" id="placement-help" aria-live="polite" hidden></p>
             <div class="ocean-frame"><div id="fleet-grid" class="ocean-grid" role="group" aria-label="Your fleet. Select a square to place a ship during setup."></div></div>
           </section>
         </div>
@@ -38,9 +39,9 @@
             <button type="button" id="shuffle" class="button button-outline">Randomise fleet</button>
             <button type="button" id="clear-fleet" class="button button-outline">Clear fleet</button>
             <button type="button" id="rotate" class="button button-outline" aria-pressed="false" hidden>Rotate ship</button>
+            <button type="button" id="cancel-move" class="button button-outline" hidden>Cancel move</button>
             <button type="button" id="ready-fleet" class="button button-primary">Fleet ready</button>
           </div>
-          <p id="placement-help" aria-live="polite"></p>
         </div>
       </div>
       <aside class="sidebar" aria-label="Game controls">

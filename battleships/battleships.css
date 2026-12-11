@@ -56,6 +56,9 @@
 .naval-cell.alt { background: linear-gradient(150deg, #356d77, #26505a); }
 .naval-cell[aria-disabled="true"] { cursor: default; }
 .naval-cell[aria-disabled="false"]:hover, .naval-cell.preview { background: #427a80; }
+.naval-cell.preview::after, .naval-cell.invalid-preview::after { content: ""; position: absolute; inset: 1px; box-shadow: inset 0 0 0 1px #cfdbc8; pointer-events: none; }
+.naval-cell.invalid-preview::after { background: #d45f4444; box-shadow: inset 0 0 0 1px #e29779; }
+.naval-cell.selected-ship { background: #8c743e; }
 .naval-cell:focus-visible { z-index: 2; outline-offset: -2px; }
 .naval-cell[data-ship]::before {
   content: "";
@@ -79,7 +82,7 @@
 .fleet-setup { padding-top: 5px; }
 .fleet-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .fleet-actions .button { white-space: normal; }
-.fleet-setup p { margin: 8px 0 0; color: var(--muted); font-size: .88rem; }
+.fleet-help { margin: 0 0 10px; color: #e6e7d3; font-size: .88rem; min-height: 1.3em; }
 
 @media (max-width: 860px) {
   .naval-page .workspace { width: min(640px, calc(100% - 28px)); }

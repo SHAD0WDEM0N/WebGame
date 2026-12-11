@@ -20,6 +20,8 @@ let match = newRound(1);
 let fleet = [];
 let botFleet = [];
 let vertical = false;
+let selectedShip = null;
+let previewCell = null;
 let placementError = '';
 let requestTimer;
 let awaiting = false;
@@ -63,13 +65,19 @@ function newRound(round) {
 
 function prepareRound(round) {
   match = newRound(round);
-  fleet = randomFleet();
-  vertical = false;
-  placementError = '';
+  resetPlacement();
   if (status === 'bot') {
     match.ready.b = true;
     botFleet = randomFleet();
   }
+}
+
+function resetPlacement(ships = []) {
+  fleet = ships;
+  vertical = false;
+  selectedShip = null;
+  previewCell = null;
+  placementError = '';
 }
 
 function seat() { return room?.hosting === false ? 'b' : 'w'; }
@@ -112,20 +120,54 @@ function buildGrid(id, activate) {
       const previous = grid.querySelector('[tabindex="0"]');
       if (previous) previous.tabIndex = -1;
       button.tabIndex = 0;
+      if (id === 'fleet-grid') previewPlacement(at);
     });
+    if (id === 'fleet-grid') button.addEventListener('pointerenter', () => previewPlacement(at));
     grid.append(button);
     return button;
   });
+  if (id === 'fleet-grid') grid.addEventListener('pointerleave', () => previewPlacement(null));
   return cells;
 }
 
+function placementAt(at) {
+  const index = selectedShip ?? fleet.length;
+  const length = shipLengths[index];
+  if (!length) return null;
+  const cells = shipCells(at, length, vertical);
+  const next = [...fleet];
+  next[index] = cells;
+  return { cells, next, valid: validFleet(next, false) };
+}
+
+function previewPlacement(at) {
+  previewCell = at;
+  const occupied = selectedShip === null && fleet.some((ship) => ship.includes(at));
+  const choice = at !== null && canPlace() && !occupied ? placementAt(at) : null;
+  const marks = choice ? choice.cells.length ? choice.cells : [at] : [];
+  for (const [cell, button] of fleetCells.entries()) {
+    button.classList.toggle('preview', Boolean(choice?.valid && marks.includes(cell)));
+    button.classList.toggle('invalid-preview', Boolean(choice && !choice.valid && marks.includes(cell)));
+  }
+}
+
 function placeShip(at) {
-  if (!canPlace() || fleet.length >= shipLengths.length) return;
-  const cells = shipCells(at, shipLengths[fleet.length], vertical);
-  if (!cells.length || !validFleet([...fleet, cells], false)) {
+  if (!canPlace()) return;
+  const existing = fleet.findIndex((ship) => ship.includes(at));
+  if (selectedShip === null && existing !== -1) {
+    selectedShip = existing;
+    vertical = fleet[existing][1] - fleet[existing][0] === size;
+    placementError = '';
+    render();
+    return;
+  }
+  const choice = placementAt(at);
+  if (!choice) return;
+  if (!choice.valid) {
     placementError = 'Choose open squares inside the grid for this ship.';
   } else {
-    fleet.push(cells);
+    fleet = choice.next;
+    selectedShip = null;
     placementError = '';
     save();
   }
@@ -144,6 +186,7 @@ function paintGrid(cells, fired, own) {
     button.classList.toggle('hit', Boolean(shot?.hit));
     button.classList.toggle('sunk', sunk.has(at));
     button.classList.toggle('pending', !own && match.pending === at && seat() === 'w');
+    button.classList.toggle('selected-ship', own && canPlace() && selectedShip !== null && fleet[selectedShip].includes(at));
     if (ship) {
       button.dataset.ship = ship[1] - ship[0] === 1 ? 'h' : 'v';
       button.dataset.edge = at === ship[0] ? 'first' : at === ship.at(-1) ? 'last' : '';
@@ -153,7 +196,8 @@ function paintGrid(cells, fired, own) {
     }
     const state = sunk.has(at) ? 'sunk' : shot ? shot.hit ? 'hit' : 'miss' : ship ? 'ship' : 'unmarked';
     button.setAttribute('aria-label', coordinates(at) + ', ' + state);
-    button.setAttribute('aria-disabled', String(!(own ? canPlace() && fleet.length < shipLengths.length : canAim(at))));
+    const canEdit = canPlace() && (selectedShip !== null || fleet.length < shipLengths.length || ship);
+    button.setAttribute('aria-disabled', String(!(own ? canEdit : canAim(at))));
     button.firstElementChild.textContent = sunk.has(at) ? '×' : shot ? shot.hit ? '●' : '·' : '';
   }
 }
@@ -189,7 +233,7 @@ function render() {
       if (match.rematch[home]) detail = 'Waiting for your opponent to accept.';
     } else if (!doneSetup) {
       title = match.ready[home] ? 'Waiting for fleet' : 'Set up your fleet';
-      detail = match.ready[home] ? 'Your opponent is placing ships.' : 'Use the suggested fleet or clear it and place your own ships.';
+      detail = match.ready[home] ? 'Your opponent is placing ships.' : 'Choose where to place your ships, or randomise the fleet.';
     } else {
       title = match.pending !== null || awaiting ? 'Shot in progress' :
         sideToFire(match.shots) === home ? 'Your shot' : status === 'bot' ? 'Bot is aiming…' : 'Opponent’s shot';
@@ -220,12 +264,17 @@ function render() {
   element('fleet-panel').hidden = !active && !match.shots.length;
   element('target-panel').hidden = active && !doneSetup;
   element('fleet-setup').hidden = !editing;
-  element('rotate').hidden = fleet.length >= shipLengths.length;
+  element('rotate').hidden = selectedShip === null && fleet.length >= shipLengths.length;
   element('rotate').setAttribute('aria-pressed', String(vertical));
   element('rotate').textContent = vertical ? 'Vertical · Rotate' : 'Horizontal · Rotate';
-  element('ready-fleet').disabled = !validFleet(fleet);
-  element('placement-help').textContent = placementError || (fleet.length === shipLengths.length ?
-    'Five ships placed. Select Fleet ready to lock them in.' : 'Place your ' + shipLengths[fleet.length] + '-square ship.');
+  element('cancel-move').hidden = selectedShip === null;
+  element('clear-fleet').disabled = !fleet.length;
+  element('ready-fleet').disabled = selectedShip !== null || !validFleet(fleet);
+  element('placement-help').hidden = !editing;
+  let placementHint = 'Tap a square to place your ' + shipLengths[fleet.length] + '-square ship.';
+  if (selectedShip !== null) placementHint = 'Choose a starting square for your ' + shipLengths[selectedShip] + '-square ship.';
+  else if (fleet.length === shipLengths.length) placementHint = 'Select a ship to move it, or choose Fleet ready.';
+  element('placement-help').textContent = editing ? placementError || placementHint : '';
 
   const fired = shotsBy(match.shots, home);
   const incoming = shotsBy(match.shots, opponent);
@@ -234,6 +283,7 @@ function render() {
     shipLengths.length - incoming.filter((shot) => shot.sunk.length).length + ' afloat' : fleet.length + ' of 5 placed' : '';
   paintGrid(targetCells, fired, false);
   paintGrid(fleetCells, incoming, true);
+  previewPlacement(previewCell);
   for (const side of ['w', 'b']) {
     const row = element('player-' + side);
     const name = status === 'idle' ? side === 'w' ? 'First fleet' : 'Second fleet' : sideName(side);
@@ -360,11 +410,7 @@ function receive(message) {
   } else {
     const previousRound = match.round;
     if (message.type !== 'state' || !restore(message)) return;
-    if (previousRound !== match.round) {
-      fleet = randomFleet();
-      vertical = false;
-      placementError = '';
-    }
+    if (previousRound !== match.round) resetPlacement();
     clearPending();
     save();
     if (status === 'connected') replyToShot();
@@ -437,7 +483,7 @@ function leave() {
   room = null;
   status = 'idle';
   match = newRound(1);
-  fleet = [];
+  resetPlacement();
   bot.stop();
   timing.reset(0);
   clearPending();
@@ -485,7 +531,14 @@ element('copy-invite').addEventListener('click', () => {
   url.hash = 'room=' + room.code;
   copy(url.href, 'Invite link');
 });
-element('ready-fleet').addEventListener('click', () => { if (canPlace() && validFleet(fleet)) submit({ type: 'ready' }); });
+element('ready-fleet').addEventListener('click', () => {
+  if (canPlace() && selectedShip === null && validFleet(fleet)) submit({ type: 'ready' });
+});
+element('cancel-move').addEventListener('click', () => {
+  selectedShip = null;
+  placementError = '';
+  render();
+});
 element('rotate').addEventListener('click', () => {
   vertical = !vertical;
   placementError = '';
@@ -494,8 +547,7 @@ element('rotate').addEventListener('click', () => {
 for (const [id, nextFleet] of [['clear-fleet', () => []], ['shuffle', randomFleet]]) {
   element(id).addEventListener('click', () => {
     if (!canPlace()) return;
-    fleet = nextFleet();
-    placementError = '';
+    resetPlacement(nextFleet());
     save();
     render();
   });

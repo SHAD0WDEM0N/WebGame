@@ -6,7 +6,7 @@ A browser chess game for two people. Click **Create room** and share the six-cha
 
 In **Four in a Row**, drop a disc into a column and connect four across, down, or diagonally. Play on one device, use a room code, or face the bot.
 
-In **Battleships**, use the suggested fleet or place five ships yourself. Click **Fleet ready** to lock in the layout. Each player fires one shot per turn. Sink the opponent’s fleet to win. Room messages carry readiness and shot results. Each fleet layout stays in the browser that owns it.
+In **Battleships**, tap starting squares to place five ships or choose **Randomise fleet**. Before locking in, select any ship to move or rotate it. Click **Fleet ready** to lock in the layout. Each player fires one shot per turn. Sink the opponent’s fleet to win. Room messages carry readiness and shot results. Each fleet layout stays in the browser that owns it.
 
 For a solo game, choose **Play vs bot** and select **Easy**, **Medium**, or **Hard**. Bot moves are calculated in your browser.
 
