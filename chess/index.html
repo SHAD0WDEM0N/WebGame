@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111d19">
+  <meta name="description" content="Play chess against a bot or invite a friend with a six-character room code.">
+  <title>Chess · Table Games</title>
+  <link rel="preload" as="image" href="../assets/staunton-pieces.webp">
+  <link rel="stylesheet" href="../styles.css?v=9">
+  <script defer src="../vendor/peerjs.min.js"></script>
+  <script type="module" src="../app.mjs?v=9"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="Chess Room home">
+        <span class="brand-piece" aria-hidden="true"><span class="piece-art" data-piece="bn"></span></span>
+        <span>Chess Room</span>
+      </a>
+      <nav class="game-nav" aria-label="Games">
+        <a href="../">All games</a>
+        <a href="../four/">Four in a Row</a>
+      </nav>
+      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="intro">
+      <div>
+        <h1>Chess</h1>
+        <p id="intro-text">Play online with a friend or challenge the bot.</p>
+      </div>
+      <div class="board-tools">
+        <button class="button button-quiet flip-button" id="flip" type="button" disabled><span aria-hidden="true">⇅</span> Flip board</button>
+        <button class="button button-quiet" id="sound" type="button" aria-pressed="false" disabled>Sound off</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section class="play-area" aria-label="Chessboard">
+        <div class="player" id="top-player">
+          <span class="player-piece" aria-hidden="true"><span class="piece-art"></span></span>
+          <div class="player-label"><strong></strong><span class="captured" aria-label="Captured pieces"></span></div>
+          <span class="turn-indicator">To move</span>
+          <span class="player-clock" role="timer" hidden></span>
+        </div>
+        <div class="board-frame">
+          <div class="board" id="board" role="group" aria-label="Chessboard. Use arrow keys to navigate and Enter to select a square."></div>
+        </div>
+        <div class="player" id="bottom-player">
+          <span class="player-piece" aria-hidden="true"><span class="piece-art"></span></span>
+          <div class="player-label"><strong></strong><span class="captured" aria-label="Captured pieces"></span></div>
+          <span class="turn-indicator">To move</span>
+          <span class="player-clock" role="timer" hidden></span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Game controls">
+        <section class="card room-card" aria-labelledby="room-title">
+          <div class="room-icon" aria-hidden="true"><span class="piece-art" data-piece="wr"></span></div>
+          <h2 id="room-title" aria-live="polite">Start a game</h2>
+          <p id="room-detail">Share a room code to play online, or choose a bot difficulty to play solo.</p>
+          <div class="stack" id="lobby-controls">
+            <div class="time-control">
+              <label for="time-control">Time per player</label>
+              <select id="time-control">
+                <option value="0">Untimed</option>
+                <option value="3">3 minutes</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+              </select>
+            </div>
+            <button class="button button-primary" id="create-room" type="button" disabled>Create room <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="join-room" type="button" disabled>Join room</button>
+            <button class="button button-outline" id="bot-game" type="button" disabled>Play vs bot</button>
+            <button class="link-button" id="local-game" type="button" disabled>Play on this device</button>
+          </div>
+          <div class="stack" id="game-controls" hidden>
+            <div class="room-share" id="room-share" hidden>
+              <div class="room-code-block">
+                <span>Room code</span>
+                <strong id="room-code"></strong>
+              </div>
+              <button class="button button-outline" id="copy-code" type="button">Copy code</button>
+            </div>
+            <button class="link-button" id="copy-invite" type="button" hidden>Copy invite link</button>
+            <button class="button button-primary" id="edit-code" type="button" hidden>Change code</button>
+            <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
+            <button class="button button-outline" id="swap-rematch" type="button" hidden>Swap colours</button>
+            <button class="button button-outline" id="post-score" type="button" hidden>Post score</button>
+            <div class="game-actions">
+              <button class="link-button" id="resign" type="button" hidden>Resign</button>
+              <button class="link-button" id="leave" type="button">Leave room</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card chat-card" id="quick-chat" aria-labelledby="chat-title" hidden>
+          <h2 id="chat-title">Quick chat</h2>
+          <p class="empty-chat">Send a message to your opponent.</p>
+          <ol aria-live="polite" aria-relevant="additions" aria-label="Match chat"></ol>
+          <div class="chat-choices"></div>
+        </section>
+
+        <section class="card moves-card" aria-labelledby="moves-title">
+          <div class="moves-heading">
+            <h2 id="moves-title">Move history</h2>
+            <button class="link-button" id="copy-pgn" type="button" disabled>Copy PGN</button>
+          </div>
+          <div class="move-columns" aria-hidden="true"><span>#</span><span>White</span><span>Black</span></div>
+          <p class="empty-moves" id="empty-moves">Moves will appear here.</p>
+          <ol class="moves" id="moves"></ol>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="join-dialog" aria-labelledby="join-title">
+    <form id="join-form">
+      <h2 id="join-title">Join a room</h2>
+      <label for="invite-input">Room code</label>
+      <input id="invite-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. A7K9Q2" aria-describedby="join-hint join-error" required>
+      <p id="join-hint" class="form-hint">Enter your friend’s six-character room code or paste their invite link.</p>
+      <p id="join-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Join room</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="bot-dialog" aria-labelledby="bot-title">
+    <form id="bot-form">
+      <h2 id="bot-title">Play vs bot</h2>
+      <fieldset class="difficulty-options">
+        <legend>Difficulty</legend>
+        <label class="difficulty-choice">
+          <input type="radio" name="difficulty" value="easy">
+          <span><strong>Easy</strong><small>Mixes in weaker moves.</small></span>
+        </label>
+        <label class="difficulty-choice">
+          <input type="radio" name="difficulty" value="medium" checked>
+          <span><strong>Medium</strong><small>Considers your next reply.</small></span>
+        </label>
+        <label class="difficulty-choice">
+          <input type="radio" name="difficulty" value="hard">
+          <span><strong>Hard</strong><small>Looks further ahead.</small></span>
+        </label>
+      </fieldset>
+      <div class="time-control">
+        <label for="bot-time-control">Time per player</label>
+        <select id="bot-time-control">
+          <option value="0">Untimed</option>
+          <option value="3">3 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="10">10 minutes</option>
+        </select>
+      </div>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Start game</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="promotion-dialog" aria-labelledby="promotion-title">
+    <h2 id="promotion-title">Promote pawn</h2>
+    <div class="promotion-options" id="promotion-options"></div>
+    <button class="button button-outline" type="button" data-close>Cancel</button>
+  </dialog>
+
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-detail"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" value="cancel" autofocus>Cancel</button>
+        <button class="button button-primary" id="confirm-action" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="copy-dialog" aria-labelledby="copy-title">
+    <h2 id="copy-title"></h2>
+    <textarea id="copy-text" aria-labelledby="copy-title" readonly></textarea>
+    <button class="button button-outline" type="button" data-close>Done</button>
+  </dialog>
+
+
+  <dialog class="dialog score-dialog" id="score-dialog" aria-labelledby="score-title">
+    <form>
+      <h2 id="score-title">Post your score</h2>
+      <p class="score-value"></p>
+      <label for="arcade-name">Arcade name</label>
+      <input id="arcade-name" name="name" type="text" autocomplete="off" maxlength="16" placeholder="e.g. ACE" required>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Publish score</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <noscript><p class="noscript">Enable JavaScript to play Chess Room.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "regions": ["lhr1"],
+  "functions": {
+    "api/leaderboard.js": { "maxDuration": 10 }
+  }
+}

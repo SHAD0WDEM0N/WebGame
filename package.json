@@ -1,0 +1,9 @@
+{
+  "name": "webgame-arcade-scores",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "chess.js": "1.4.0"
+  }
+}

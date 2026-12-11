@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#141e2a">
   <meta name="description" content="Drop wooden discs and make four in a row. Play online with a friend or share a device.">
   <title>Four in a Row · Table Games</title>
-  <link rel="stylesheet" href="../styles.css?v=7">
+  <link rel="stylesheet" href="../styles.css?v=9">
   <link rel="stylesheet" href="./four.css?v=1">
   <script defer src="../vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=2"></script>
+  <script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body class="four-page">
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="wordmark" href="../games/"><span class="four-mark" aria-hidden="true"><i></i><i></i></span><span>Table Games</span></a>
-      <nav class="game-nav" aria-label="Games"><a href="../games/">All games</a><a href="../">Chess</a></nav>
+      <a class="wordmark" href="../"><span class="four-mark" aria-hidden="true"><i></i><i></i></span><span>Table Games</span></a>
+      <nav class="game-nav" aria-label="Games"><a href="../">All games</a><a href="../chess/">Chess</a></nav>
       <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
     </div>
   </header>
@@ -52,6 +52,7 @@
             <button class="link-button" id="copy-invite" type="button" hidden>Copy invite link</button>
             <button class="button button-primary" id="edit-code" type="button" hidden>Change code</button>
             <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
+            <button class="button button-outline" id="post-score" type="button" hidden>Post score</button>
             <button class="link-button" id="leave" type="button">Back to lobby</button>
           </div>
         </section>
@@ -83,6 +84,21 @@
     <textarea id="copy-text" aria-labelledby="copy-title" readonly></textarea>
     <button class="button button-outline" type="button" data-close>Done</button>
   </dialog>
+
+  <dialog class="dialog score-dialog" id="score-dialog" aria-labelledby="score-title">
+    <form>
+      <h2 id="score-title">Post your score</h2>
+      <p class="score-value"></p>
+      <label for="arcade-name">Arcade name</label>
+      <input id="arcade-name" name="name" type="text" autocomplete="off" maxlength="16" placeholder="e.g. ACE" required>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Publish score</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status"></div>
   <noscript><p class="noscript">Enable JavaScript to play Four in a Row.</p></noscript>
 </body>

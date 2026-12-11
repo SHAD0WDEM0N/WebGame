@@ -1,5 +1,7 @@
 import { Chess } from './vendor/chess.mjs';
 import { ChessClock, timedMinutes } from './clock.mjs';
+import { arcadeScore, matchIdPattern } from './arcade-score.mjs';
+import { createScorePrompt } from './scores-client.mjs';
 import { createQuickChat } from './quick-chat.mjs';
 import { playWood, soundEnabled, toggleSound, unlockSound } from './sound.mjs';
 import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from './room.mjs?v=2';
@@ -28,6 +30,7 @@ let link = null;
 let status = 'idle';
 let flipped = false;
 let round = 1;
+let matchId = newSeatToken();
 let resigned = null;
 let rematch = { w: false, b: false };
 let swapped = false;
@@ -43,6 +46,7 @@ let renderedPosition;
 let clock = null;
 let clockTimer;
 const chat = createQuickChat(element('quick-chat'), (message) => link?.send(message));
+const scorePrompt = createScorePrompt(element('post-score'), element('score-dialog'), showToast);
 
 function playerColor() {
   return swapped && room?.side ? opposite(room.side) : room?.side;
@@ -379,6 +383,7 @@ function render() {
   renderClocks();
   renderHistory();
   renderRoom(result);
+  scorePrompt.update(winningScore(result));
   chat.update(room?.code, round, status === 'connected');
   const slides = origins.map(animatePiece);
   if (nextMove && isPlaying()) {
@@ -386,6 +391,17 @@ function render() {
     if (slides[0]) slides[0].addEventListener('finish', play, { once: true });
     else play();
   }
+}
+
+function winningScore(result) {
+  const winner = result?.winner;
+  if (!winner || !matchId || (status !== 'local' && winner !== playerColor())) return null;
+  const ending = clock?.expired ? 'timeout' : resigned ? 'resignation' : 'checkmate';
+  const turns = moves.filter((move) => move.color === winner).length;
+  return {
+    score: arcadeScore('chess', turns, ending),
+    match: { game: 'chess', id: matchId, winner, loser: opposite(winner), ending, moves: moves.map((move) => move.san) },
+  };
 }
 
 function clearSelection() {
@@ -441,7 +457,7 @@ board.addEventListener('keydown', (event) => {
 });
 
 function snapshot() {
-  return { type: 'state', round, moves: moves.map((move) => move.san), resigned, rematch, swapped, clock: clock?.snapshot(performance.now()) ?? null };
+  return { type: 'state', round, matchId, moves: moves.map((move) => move.san), resigned, rematch, swapped, clock: clock?.snapshot(performance.now()) ?? null };
 }
 
 function restore(state) {
@@ -462,6 +478,7 @@ function restore(state) {
   game = restoredGame;
   moves = restoredMoves;
   round = state.round;
+  matchId = matchIdPattern.test(state.matchId ?? '') ? state.matchId : room?.side === 'w' ? matchId ?? newSeatToken() : null;
   resigned = state.resigned;
   rematch = {
     w: state.rematch?.w === 'swap' ? 'swap' : state.rematch?.w === true,
@@ -474,6 +491,7 @@ function restore(state) {
 
 function resetGame(minutes = clock?.minutes) {
   game = new Chess();
+  matchId = newSeatToken();
   moves = [];
   resigned = null;
   rematch = { w: false, b: false };
@@ -611,6 +629,7 @@ function connectRoom(nextRoom, state, { minutes = 0, onCodeTaken } = {}) {
   clearSelection();
   room = nextRoom;
   round = 1;
+  matchId = newSeatToken();
   swapped = false;
   if (!restore(state)) resetGame(minutes);
   clock?.setTurn(null, performance.now());

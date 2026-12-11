@@ -1,4 +1,6 @@
 import { createQuickChat } from '../quick-chat.mjs';
+import { arcadeScore, matchIdPattern } from '../arcade-score.mjs';
+import { createScorePrompt } from '../scores-client.mjs';
 import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from '../room.mjs?v=2';
 import { columns, rows, newGame, drop } from './rules.mjs';
 
@@ -14,6 +16,7 @@ let room = null;
 let link = null;
 let status = 'idle';
 let round = 1;
+let matchId = newSeatToken();
 let rematch = { r: false, g: false };
 let renderedRound = 0;
 let renderedPly = 0;
@@ -21,6 +24,7 @@ let pending = false;
 let requestTimer;
 let toastTimer;
 const chat = createQuickChat(element('quick-chat'), (message) => link?.send(message));
+const scorePrompt = createScorePrompt(element('post-score'), element('score-dialog'), showToast);
 
 const slots = Array.from({ length: columns }, (_, column) => {
   const button = document.createElement('button');
@@ -155,10 +159,19 @@ function render() {
   const other = colour === 'r' ? 'g' : 'r';
   button.textContent = rematch[colour] ? 'Rematch requested' : colour && rematch[other] ? 'Accept rematch' : 'Play again';
   chat.update(room?.code, round, status === 'connected');
+  scorePrompt.update(winningScore());
+}
+
+function winningScore() {
+  if (!game.winner || !matchId || (status !== 'local' && game.winner !== yourColour())) return null;
+  return {
+    score: arcadeScore('four', Math.ceil(game.moves.length / 2)),
+    match: { game: 'four', id: matchId, winner: game.winner, moves: game.moves.map(({ column }) => column) },
+  };
 }
 
 function snapshot() {
-  return { type: 'state', round, moves: game.moves.map(({ column }) => column), rematch };
+  return { type: 'state', round, matchId, moves: game.moves.map(({ column }) => column), rematch };
 }
 
 function restore(state) {
@@ -167,6 +180,7 @@ function restore(state) {
   for (const column of state.moves) if (!drop(restored, column)) return false;
   game = restored;
   round = state.round;
+  matchId = matchIdPattern.test(state.matchId ?? '') ? state.matchId : room?.hosting ? matchId ?? newSeatToken() : null;
   rematch = { r: state.rematch?.r === true, g: state.rematch?.g === true };
   return true;
 }
@@ -194,6 +208,7 @@ function apply(action, colour) {
     if ((rematch.r && rematch.g) || status === 'local') {
       round += 1;
       game = newGame();
+      matchId = newSeatToken();
       rematch = { r: false, g: false };
     }
   }
@@ -237,6 +252,7 @@ function connectRoom(nextRoom, state, onCodeTaken) {
   link?.stop();
   clearPending();
   room = nextRoom;
+  matchId = newSeatToken();
   if (!restore(state)) {
     game = newGame();
     round = 1;
@@ -290,6 +306,7 @@ function leave() {
   room = null;
   status = 'idle';
   game = newGame();
+  matchId = newSeatToken();
   round = 1;
   rematch = { r: false, g: false };
   clearPending();
@@ -311,15 +328,19 @@ function showJoin(code = '') {
 async function copy(value, title) {
   try {
     await navigator.clipboard.writeText(value);
-    clearTimeout(toastTimer);
-    element('toast').textContent = title + ' copied.';
-    toastTimer = setTimeout(() => { element('toast').textContent = ''; }, 2700);
+    showToast(title + ' copied.');
   } catch {
     element('copy-title').textContent = title;
     element('copy-text').value = value;
     element('copy-dialog').showModal();
     element('copy-text').select();
   }
+}
+
+function showToast(message) {
+  clearTimeout(toastTimer);
+  element('toast').textContent = message;
+  toastTimer = setTimeout(() => { element('toast').textContent = ''; }, 2700);
 }
 
 element('create-room').addEventListener('click', () => createRoom());

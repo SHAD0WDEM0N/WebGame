@@ -246,6 +246,8 @@ h1 { margin: 0; font: 400 clamp(2.65rem, 5vw, 4.25rem)/.99 Georgia, serif; lette
 .dialog-actions { margin-top: 14px; display: flex; gap: 8px; justify-content: end; }
 .dialog .form-error { color: var(--danger); margin-block: 6px 0; }
 .dialog .form-hint { margin-block: 7px 0; font-size: .8rem; }
+.score-dialog .score-value { margin-bottom: 0; color: var(--accent); font-size: 1.35rem; font-weight: 650; }
+.score-dialog .form-error:empty { display: none; }
 .difficulty-options { min-width: 0; padding: 0; border: 0; margin: 17px 0 0; }
 .difficulty-options legend { padding: 0; margin-bottom: 8px; font-size: .85rem; }
 .dialog .difficulty-choice {
