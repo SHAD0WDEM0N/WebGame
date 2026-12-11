@@ -1,5 +1,5 @@
 import { Chess } from './vendor/chess.mjs';
-import { RoomLink, randomCode, roomCode } from './room.mjs';
+import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from './room.mjs?v=2';
 
 const element = (id) => document.getElementById(id);
 const board = element('board');
@@ -140,13 +140,14 @@ function renderHistory() {
 }
 
 const statusCopy = {
-  idle: ['Two-player chess', 'Play with a friend', 'Create a private room and send the invite link to your opponent.'],
+  idle: ['Two-player chess', 'Play with a friend', 'Create a room and share the code with a friend.'],
   starting: ['Connecting', 'Opening your room', 'Connecting to the multiplayer service.'],
-  listening: ['Waiting for a player', 'Your room is ready', 'Copy the invite link and send it to your opponent.'],
+  listening: ['Waiting for a player', 'Your room is ready', 'Ask your friend to open this page, click Join room and enter this code.'],
   joining: ['Connecting', 'Joining the room', 'Connecting to your opponent.'],
   retrying: ['Reconnecting', 'Waiting for the host', 'Keep this tab open while we retry. Ask your friend to open their room.'],
   reconnecting: ['Reconnecting', 'Restoring the connection', 'Keep this tab open while we reconnect to the multiplayer service.'],
-  'opponent-away': ['Opponent disconnected', 'Waiting for your opponent', 'They can reopen the invite in the same tab to resume the game.'],
+  'opponent-away': ['Opponent disconnected', 'Waiting for your opponent', 'They can reopen the room in the same tab to resume the game.'],
+  'not-found': ['Room not found', 'Room not found', 'Check the code and ask your friend to keep their room open.'],
   taken: ['Waiting for the room', 'Room open in another tab', 'Close the other host tab if you want to continue here.'],
   full: ['Room full', 'This room is full', 'Ask your friend to create a new room.'],
   unsupported: ['Multiplayer unavailable', 'Could not start multiplayer', 'Try opening Chess Room in a current browser with WebRTC support.'],
@@ -169,16 +170,20 @@ function renderRoom(result) {
   }
 
   element('network').dataset.state = status === 'local' || status === 'idle' ? 'idle'
-    : status === 'connected' ? 'connected' : ['full', 'unsupported'].includes(status) ? 'error' : 'waiting';
+    : status === 'connected' ? 'connected' : ['full', 'unsupported', 'not-found'].includes(status) ? 'error' : 'waiting';
   element('network-label').textContent = label;
   if (element('room-title').textContent !== title) element('room-title').textContent = title;
   element('room-detail').textContent = detail;
-  element('intro-text').textContent = room?.side ? 'Private room · You play ' + colors[room.side].toLowerCase() + '.'
+  element('intro-text').textContent = room?.side ? 'Online room · You play ' + colors[room.side].toLowerCase() + '.'
     : status === 'local' ? 'Two players on this device.' : 'Invite a friend to play online.';
   document.querySelector('.workspace').dataset.lobby = String(!playing && !moves.length);
   element('lobby-controls').hidden = status !== 'idle';
   element('game-controls').hidden = status === 'idle';
-  element('copy-invite').hidden = room?.side !== 'w' || !['listening', 'opponent-away', 'connected'].includes(status);
+  const canShare = room?.side === 'w' && ['listening', 'opponent-away', 'connected'].includes(status);
+  element('room-share').hidden = !canShare;
+  element('room-code').textContent = canShare ? room.code : '';
+  element('copy-invite').hidden = !canShare;
+  element('edit-code').hidden = status !== 'not-found';
   element('leave').textContent = status === 'local' ? 'Back to lobby' : 'Leave room';
   element('resign').hidden = !playing || !!result;
   element('resign').disabled = pending;
@@ -349,7 +354,7 @@ function receive(message) {
   render();
 }
 
-function connectRoom(nextRoom, state) {
+function connectRoom(nextRoom, state, onCodeTaken) {
   link?.stop();
   clearPending();
   clearSelection();
@@ -361,7 +366,12 @@ function connectRoom(nextRoom, state) {
   save();
 
   link = new RoomLink({
-    ...room,
+    gameId: 'chess',
+    code: room.code,
+    hosting: room.side === 'w',
+    token: room.token,
+    waitForHost: Boolean(room.joined || moves.length),
+    onCodeTaken,
     acceptGuest(token) {
       if (room.guestToken && room.guestToken !== token) return false;
       room.guestToken = token;
@@ -371,7 +381,11 @@ function connectRoom(nextRoom, state) {
     onMessage: receive,
     onStatus(next) {
       status = next;
-      if (next === 'connected' && room.side === 'w') link.send(snapshot());
+      if (next === 'connected') {
+        room.joined = true;
+        save();
+        if (room.side === 'w') link.send(snapshot());
+      }
       if (next !== 'connected') {
         clearPending();
         clearSelection();
@@ -388,7 +402,7 @@ function join(code) {
   const url = new URL(location.href);
   url.hash = 'room=' + code;
   history.replaceState(null, '', url);
-  connectRoom(previous?.room ?? { side: 'b', code, token: randomCode() }, previous?.state);
+  connectRoom(previous?.room ?? { side: 'b', code, token: newSeatToken() }, previous?.state);
 }
 
 function leave() {
@@ -441,17 +455,36 @@ async function copy(value, title, confirmation) {
   }
 }
 
-element('create-room').addEventListener('click', () => connectRoom({ side: 'w', code: randomCode() }));
-element('join-room').addEventListener('click', () => {
+function createRoom(retries = 3) {
+  const retry = retries ? () => createRoom(retries - 1) : undefined;
+  connectRoom({ side: 'w', code: newRoomCode() }, undefined, retry);
+}
+
+const joinInput = element('invite-input');
+
+function clearJoinError() {
   element('join-error').textContent = '';
+  joinInput.removeAttribute('aria-invalid');
+}
+
+function showJoinDialog(code = '') {
+  clearJoinError();
+  joinInput.value = code;
   element('join-dialog').showModal();
-});
+  joinInput.select();
+}
+
+element('create-room').addEventListener('click', () => createRoom());
+element('join-room').addEventListener('click', () => showJoinDialog());
+element('edit-code').addEventListener('click', () => showJoinDialog(room.code));
+joinInput.addEventListener('input', clearJoinError);
 element('join-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  const raw = element('invite-input').value.trim();
-  const code = raw.match(/#room=([0-9a-f]{32})$/)?.[1] ?? raw;
-  if (!roomCode.test(code)) {
-    element('join-error').textContent = 'Enter the invite link or room code from your friend.';
+  const code = parseRoomCode(joinInput.value);
+  if (!code) {
+    element('join-error').textContent = 'Enter a six-character room code or paste an invite link.';
+    joinInput.setAttribute('aria-invalid', 'true');
+    joinInput.focus();
     return;
   }
   element('join-dialog').close();
@@ -475,6 +508,7 @@ element('copy-invite').addEventListener('click', () => {
   url.hash = 'room=' + room.code;
   copy(url.href, 'Invite link', 'Invite link copied.');
 });
+element('copy-code').addEventListener('click', () => copy(room.code, 'Room code', 'Room code copied.'));
 element('copy-pgn').addEventListener('click', () => {
   const result = outcome();
   const value = !result ? '*' : result.winner === 'w' ? '1-0' : result.winner === 'b' ? '0-1' : '1/2-1/2';
@@ -503,11 +537,15 @@ for (const button of document.querySelectorAll('[data-close]')) {
   button.addEventListener('click', () => button.closest('dialog').close());
 }
 
+function codeFromAddress() {
+  return /^#room=/i.test(location.hash) ? parseRoomCode(location.hash) : null;
+}
+
 function openFromAddress() {
-  const code = location.hash.match(/^#room=([0-9a-f]{32})$/)?.[1];
+  const code = codeFromAddress();
   const previous = readSave();
   if (code) join(code);
-  else if (previous?.room?.side === 'w' && roomCode.test(previous.room.code)) connectRoom(previous.room, previous.state);
+  else if (previous?.room?.side === 'w' && parseRoomCode(previous.room.code)) connectRoom(previous.room, previous.state);
   else {
     positionBoard();
     render();
@@ -516,4 +554,8 @@ function openFromAddress() {
 
 window.addEventListener('pagehide', () => link?.stop());
 window.addEventListener('pageshow', (event) => { if (event.persisted && room?.side) openFromAddress(); });
+window.addEventListener('hashchange', () => {
+  const code = codeFromAddress();
+  if (code && code !== room?.code) join(code);
+});
 openFromAddress();

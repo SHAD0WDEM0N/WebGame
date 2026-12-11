@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#161319">
-  <meta name="description" content="Play a private game of chess with a friend. Create a room and share the invite link.">
+  <meta name="description" content="Play chess online with a friend. Create a room and share its six-character code.">
   <title>Chess Room</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=2">
   <script defer src="./vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body>
   <header class="masthead">
@@ -51,14 +51,22 @@
         <section class="card room-card" aria-labelledby="room-title">
           <div class="room-icon" aria-hidden="true">♜</div>
           <h2 id="room-title" aria-live="polite">Play with a friend</h2>
-          <p id="room-detail">Create a private room and send the invite link to your opponent.</p>
+          <p id="room-detail">Create a room and share the code with a friend.</p>
           <div class="stack" id="lobby-controls">
             <button class="button button-primary" id="create-room" type="button">Create room <span aria-hidden="true">↗</span></button>
-            <button class="button button-outline" id="join-room" type="button">Join with a link</button>
+            <button class="button button-outline" id="join-room" type="button">Join room</button>
             <button class="link-button" id="local-game" type="button">Play on this device</button>
           </div>
           <div class="stack" id="game-controls" hidden>
-            <button class="button button-primary" id="copy-invite" type="button" hidden>Copy invite link <span aria-hidden="true">↗</span></button>
+            <div class="room-share" id="room-share" hidden>
+              <div class="room-code-block">
+                <span>Room code</span>
+                <strong id="room-code"></strong>
+              </div>
+              <button class="button button-outline" id="copy-code" type="button">Copy code</button>
+            </div>
+            <button class="link-button" id="copy-invite" type="button" hidden>Copy invite link</button>
+            <button class="button button-primary" id="edit-code" type="button" hidden>Change code</button>
             <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
             <div class="game-actions">
               <button class="link-button" id="resign" type="button" hidden>Resign</button>
@@ -83,8 +91,9 @@
   <dialog class="dialog" id="join-dialog" aria-labelledby="join-title">
     <form id="join-form">
       <h2 id="join-title">Join a room</h2>
-      <label for="invite-input">Invite link</label>
-      <input id="invite-input" type="text" autocomplete="off" spellcheck="false" placeholder="Paste the link your friend sent" required>
+      <label for="invite-input">Room code</label>
+      <input id="invite-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. A7K9Q2" aria-describedby="join-hint join-error" required>
+      <p id="join-hint" class="form-hint">Enter your friend’s six-character room code or paste their invite link.</p>
       <p id="join-error" class="form-error" role="alert"></p>
       <div class="dialog-actions">
         <button class="button button-outline" type="button" data-close>Cancel</button>

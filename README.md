@@ -1,6 +1,6 @@
 # Chess Room
 
-A browser chess game for two people. Create a room, copy the invite link, and have your friend open it. The host plays White and the guest plays Black. You can also play on one device.
+A browser chess game for two people. Click **Create room** and share the six-character code. Your friend opens the same site, clicks **Join room**, and enters the code. The host plays White and the guest plays Black. You can also share a direct invite link or play on one device.
 
 The game validates legal moves, including castling, en passant and promotion. It detects checkmate, stalemate, insufficient material, threefold repetition and the fifty-move draw. Move history can be copied as PGN.
 
@@ -12,6 +12,8 @@ For local development, run `python -m http.server 8000` from this folder and ope
 
 ## Multiplayer
 
-GitHub Pages serves the static app. The browsers exchange game state over WebRTC using PeerJS Cloud for signaling and relay when available. Both players need a network that permits WebRTC. The host tab stores the game for its current browser session. After refreshing, use the same tab to keep your seat and resume the game. The invite link grants access to the room, so share it with your opponent.
+GitHub Pages serves the static app. The browsers exchange game state over WebRTC using PeerJS Cloud for signaling and relay when available. Both players need a network that permits WebRTC. After refreshing, use the same tab to keep your seat and resume the game. Share the code or invite link with the friend you want to play.
+
+`room.mjs` provides code generation, joining, and reconnecting. Each game gives `RoomLink` its own game ID and handles its own moves and game state.
 
 The rules engine is [chess.js 1.4.0](https://github.com/jhlywa/chess.js/tree/v1.4.0). Multiplayer uses [PeerJS 1.5.5](https://github.com/peers/peerjs/tree/v1.5.5). Their license files are included in `vendor/`.
