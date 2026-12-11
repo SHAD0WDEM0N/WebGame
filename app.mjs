@@ -6,7 +6,6 @@ const board = element('board');
 const movesList = element('moves');
 const files = 'abcdefgh';
 const ranks = '87654321';
-const symbols = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 const colors = { w: 'White', b: 'Black' };
 const difficultyNames = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -32,6 +31,14 @@ let toastTimer;
 let visibleMoves;
 let botWorker;
 
+function pieceArt(code) {
+  const icon = document.createElement('span');
+  icon.className = 'piece-art';
+  icon.setAttribute('aria-hidden', 'true');
+  if (code) icon.dataset.piece = code;
+  return icon;
+}
+
 const squares = new Map();
 for (const rank of ranks) {
   for (const file of files) {
@@ -40,13 +47,13 @@ for (const rank of ranks) {
     button.type = 'button';
     button.dataset.square = square;
     button.tabIndex = -1;
-    const piece = document.createElement('span');
+    const piece = pieceArt();
     const rankLabel = document.createElement('span');
     const fileLabel = document.createElement('span');
-    piece.className = 'piece';
+    piece.classList.add('piece');
     rankLabel.className = 'coordinate rank';
     fileLabel.className = 'coordinate file';
-    for (const item of [piece, rankLabel, fileLabel]) item.setAttribute('aria-hidden', 'true');
+    for (const label of [rankLabel, fileLabel]) label.setAttribute('aria-hidden', 'true');
     button.append(piece, rankLabel, fileLabel);
     squares.set(square, { button, piece, rankLabel, fileLabel });
   }
@@ -104,8 +111,8 @@ function renderBoard(result) {
       target ? (target.captured ? 'can capture' : 'legal move') : '',
     ].filter(Boolean).join(', '));
     button.tabIndex = focused === square ? 0 : -1;
-    piece.textContent = occupant ? symbols[occupant.type] : '';
-    piece.className = 'piece ' + (occupant?.color === 'w' ? 'white' : 'black');
+    if (occupant) piece.dataset.piece = occupant.color + occupant.type;
+    else delete piece.dataset.piece;
     rankLabel.textContent = file === edgeFile ? rank : '';
     fileLabel.textContent = rank === edgeRank ? file : '';
   }
@@ -117,11 +124,12 @@ function renderPlayers(result) {
     const row = element(id);
     row.dataset.color = color;
     row.dataset.turn = String(Boolean(showTurn && game.turn() === color));
+    row.querySelector('.player-piece .piece-art').dataset.piece = color + 'k';
     const name = room?.side === color ? ' · You' : status === 'bot' ? ' · Bot' : '';
     row.querySelector('strong').textContent = colors[color] + name;
     const captured = moves.filter((move) => move.color === color && move.captured);
     const capturedLabel = row.querySelector('.captured');
-    capturedLabel.textContent = captured.map((move) => symbols[move.captured]).join('');
+    capturedLabel.replaceChildren(...captured.map((move) => pieceArt(opposite(color) + move.captured)));
     capturedLabel.setAttribute('aria-label', 'Captured: ' + (captured.map((move) => pieceNames[move.captured]).join(', ') || 'none'));
   }
 }
@@ -239,7 +247,7 @@ function chooseSquare(square) {
       button.type = 'button';
       button.className = 'button button-outline';
       button.setAttribute('aria-label', 'Promote to ' + pieceNames[move.promotion]);
-      button.textContent = symbols[move.promotion];
+      button.append(pieceArt(move.color + move.promotion));
       button.addEventListener('click', () => submit({ type: 'move', from: move.from, to: move.to, promotion: move.promotion }));
       return button;
     }));

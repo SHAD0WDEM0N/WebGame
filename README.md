@@ -19,3 +19,11 @@ GitHub Pages serves the static app. The browsers exchange game state over WebRTC
 `room.mjs` provides code generation, joining, and reconnecting. Each game gives `RoomLink` its own game ID and handles its own moves and game state.
 
 The rules engine is [chess.js 1.4.0](https://github.com/jhlywa/chess.js/tree/v1.4.0). Multiplayer uses [PeerJS 1.5.5](https://github.com/peers/peerjs/tree/v1.5.5). Their license files are included in `vendor/`.
+
+## Artwork
+
+The chess pieces use a transparent [WebP sprite](assets/staunton-pieces.webp) created with built-in ImageGen. The board and walnut frame are styled in CSS.
+
+Generation prompt
+
+> Use case: product-mockup. Asset: one transparent chess-piece sprite atlas for an overhead browser chess game. Exactly 12 isolated pieces in a perfectly evenly spaced 4-column by 3-row invisible grid, preferably landscape 4:3 so the cells are square. Exact order left to right: row 1 ivory king, ivory queen, ebony king, ebony queen; row 2 ivory rook, ivory bishop, ebony rook, ebony bishop; row 3 ivory knight, ivory pawn, ebony knight, ebony pawn. Use recognizable classic Staunton designs: king with a cross finial, queen with a crenellated crown, rook a castle turret, bishop a diagonal slit, knight a horse's head in side profile facing left, pawn a simple round head. Render actual three-dimensional turned pieces with round bases, warm polished cream maple and deep near-black espresso wood with warm edge highlights. Friendly readable silhouettes and pronounced dimensional shading. View every piece from the same steep, slightly tilted overhead camera, high enough to show the tops and circular bases while retaining recognizable profiles. Soft upper-left studio light. Center each piece within its cell, leave at least 13% clear padding on every side, keep each piece wholly inside its cell, and use consistent relative scale. Taller pieces fill more of their cell than pawns. Truly transparent background between and around pieces, no grid lines, no text, no boards or platforms, no visible floor, no detached background shadows.
