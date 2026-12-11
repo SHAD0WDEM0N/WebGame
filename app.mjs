@@ -833,11 +833,6 @@ function returnToLobby() {
   }
 }
 element('leave').addEventListener('click', returnToLobby);
-document.querySelector('.wordmark').addEventListener('click', (event) => {
-  if (!room || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  returnToLobby();
-});
 for (const button of document.querySelectorAll('[data-close]')) {
   button.addEventListener('click', () => button.closest('dialog').close());
 }

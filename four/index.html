@@ -6,17 +6,15 @@
   <meta name="theme-color" content="#141e2a">
   <meta name="description" content="Drop wooden discs and make four in a row. Play online with a friend or share a device.">
   <title>Four in a Row · Table Games</title>
-  <link rel="stylesheet" href="../styles.css?v=9">
-  <link rel="stylesheet" href="./four.css?v=1">
+  <link rel="stylesheet" href="../styles.css?v=10">
+  <link rel="stylesheet" href="./four.css?v=2">
   <script defer src="../vendor/peerjs.min.js"></script>
-  <script type="module" src="./app.mjs?v=3"></script>
+  <script type="module" src="./app.mjs?v=4"></script>
 </head>
 <body class="four-page">
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="wordmark" href="../"><span class="four-mark" aria-hidden="true"><i></i><i></i></span><span>Table Games</span></a>
-      <nav class="game-nav" aria-label="Games"><a href="../">All games</a><a href="../chess/">Chess</a></nav>
-      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
+      <a class="return-link" href="../"><span aria-hidden="true">←</span> Return to Game Select</a>
     </div>
   </header>
 
@@ -27,8 +25,8 @@
     <div class="layout">
       <section class="play-area" aria-label="Four in a Row board">
         <div class="four-players">
-          <div class="player side-red" id="red-player"><span class="four-token red" aria-hidden="true"></span><strong>Red</strong></div>
-          <div class="player side-gold" id="gold-player"><span class="four-token gold" aria-hidden="true"></span><strong>Gold</strong></div>
+          <div class="player side-red" id="red-player"><span class="four-token red" aria-hidden="true"></span><strong>Red</strong><span class="player-clock" role="timer" aria-label="Red time remaining" hidden></span></div>
+          <div class="player side-gold" id="gold-player"><span class="four-token gold" aria-hidden="true"></span><strong>Gold</strong><span class="player-clock" role="timer" aria-label="Gold time remaining" hidden></span></div>
         </div>
         <div class="four-frame">
           <div id="four-board" class="four-board" role="group" aria-label="Choose a column to drop your disc"></div>
@@ -36,12 +34,15 @@
       </section>
       <aside class="sidebar" aria-label="Game controls">
         <section class="card room-card" aria-labelledby="room-title">
+          <div class="network room-status" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
           <div class="four-mark room-mark" aria-hidden="true"><i></i><i></i></div>
           <h2 id="room-title" aria-live="polite">Start a game</h2>
           <p id="room-detail">Make a line of four across, down or diagonally.</p>
           <div class="stack" id="lobby-controls">
+            <div id="match-options"></div>
             <button class="button button-primary" id="create-room" type="button" disabled>Create room <span aria-hidden="true">↗</span></button>
             <button class="button button-outline" id="join-room" type="button" disabled>Join room</button>
+            <button class="button button-outline" id="bot-game" type="button" disabled>Play vs bot</button>
             <button class="link-button" id="local-game" type="button" disabled>Play on this device</button>
           </div>
           <div class="stack" id="game-controls" hidden>

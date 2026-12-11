@@ -7,22 +7,14 @@
   <meta name="description" content="Play chess against a bot or invite a friend with a six-character room code.">
   <title>Chess · Table Games</title>
   <link rel="preload" as="image" href="../assets/staunton-pieces.webp">
-  <link rel="stylesheet" href="../styles.css?v=9">
+  <link rel="stylesheet" href="../styles.css?v=10">
   <script defer src="../vendor/peerjs.min.js"></script>
-  <script type="module" src="../app.mjs?v=9"></script>
+  <script type="module" src="../app.mjs?v=10"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="wordmark" href="./" aria-label="Chess Room home">
-        <span class="brand-piece" aria-hidden="true"><span class="piece-art" data-piece="bn"></span></span>
-        <span>Chess Room</span>
-      </a>
-      <nav class="game-nav" aria-label="Games">
-        <a href="../">All games</a>
-        <a href="../four/">Four in a Row</a>
-      </nav>
-      <div class="network" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
+      <a class="return-link" href="../"><span aria-hidden="true">←</span> Return to Game Select</a>
     </div>
   </header>
 
@@ -59,6 +51,7 @@
 
       <aside class="sidebar" aria-label="Game controls">
         <section class="card room-card" aria-labelledby="room-title">
+          <div class="network room-status" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
           <div class="room-icon" aria-hidden="true"><span class="piece-art" data-piece="wr"></span></div>
           <h2 id="room-title" aria-live="polite">Start a game</h2>
           <p id="room-detail">Share a room code to play online, or choose a bot difficulty to play solo.</p>

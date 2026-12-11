@@ -1,0 +1,93 @@
+.naval-page {
+  --surface: #1c343c;
+  --surface-raised: #284750;
+  --border: #415e63;
+  --border-strong: #6a8383;
+  --muted: #bcd2ce;
+  --accent: #f0c180;
+  background: radial-gradient(ellipse at 28% 11%, #31515a, #152a32 70%);
+}
+.naval-page .masthead { background: #192f36; }
+.naval-page .card { background: linear-gradient(145deg, #233e46, var(--surface) 72%); }
+.naval-page .dialog input, .naval-page .dialog textarea, .naval-page .time-control select { background: #142b33; }
+.naval-page .workspace { width: min(1180px, calc(100% - 54px)); }
+.naval-page .layout { grid-template-columns: minmax(0, 1fr) minmax(245px, 292px); gap: 23px; }
+.naval-players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.naval-players .player { background: #1b353d; }
+.naval-players .player-clock { min-width: 3.4rem; padding-inline: 5px; }
+.ocean-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.ocean-pair:has(.ocean-panel[hidden]) { grid-template-columns: minmax(0, 480px); }
+.ocean-panel { min-width: 0; }
+.ocean-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px; padding: 1px 2px 8px; }
+.ocean-heading h2 { margin: 0; font: 400 1.35rem Georgia, serif; }
+.ocean-heading span { font-size: .78rem; color: var(--muted); }
+.ocean-frame {
+  padding: clamp(6px, 1.1vw, 11px);
+  border: 1px solid #c39a6e;
+  border-bottom: 5px solid #422c21;
+  border-radius: 8px;
+  background: repeating-linear-gradient(95deg, #fff4dd11 0 1px, transparent 2px 7px),
+    linear-gradient(145deg, #a17553, #5e4031);
+  box-shadow: inset 0 1px 2px #ffdfac75, 0 7px 18px #101d2280;
+}
+.ocean-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: 1px;
+  aspect-ratio: 1;
+  background: #5a7a7d;
+  box-shadow: 0 0 0 1px #36261c, 0 0 0 2px #c4a785;
+}
+.naval-cell {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(150deg, #2f6570, #214952);
+  color: #f7ecd5;
+  font-size: clamp(.6rem, 2.4vw, 1.05rem);
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.naval-cell.alt { background: linear-gradient(150deg, #356d77, #26505a); }
+.naval-cell[aria-disabled="true"] { cursor: default; }
+.naval-cell[aria-disabled="false"]:hover, .naval-cell.preview { background: #427a80; }
+.naval-cell:focus-visible { z-index: 2; outline-offset: -2px; }
+.naval-cell[data-ship]::before {
+  content: "";
+  position: absolute;
+  inset: 22% 0;
+  background: linear-gradient(170deg, #c8d0c7, #788e92 52%, #4e696d);
+  box-shadow: inset 0 1px #e0e9dc, 0 2px 2px #132b34;
+}
+.naval-cell[data-ship="v"]::before { inset: 0 22%; }
+.naval-cell[data-edge="first"][data-ship="h"]::before { border-radius: 70% 0 0 70%; }
+.naval-cell[data-edge="last"][data-ship="h"]::before { border-radius: 0 70% 70% 0; }
+.naval-cell[data-edge="first"][data-ship="v"]::before { border-radius: 70% 70% 0 0; }
+.naval-cell[data-edge="last"][data-ship="v"]::before { border-radius: 0 0 70% 70%; }
+.naval-cell .mark { position: relative; }
+.naval-cell.miss .mark { color: #bed5d3; }
+.naval-cell.hit { background: #824b3c; }
+.naval-cell.sunk { background: #4c2c2b; }
+.naval-cell.sunk .mark { color: #ffbd90; }
+.naval-cell.pending { outline: 2px solid var(--accent); outline-offset: -2px; }
+.naval-cell:last-child { border-bottom-right-radius: 1px; }
+.fleet-setup { padding-top: 5px; }
+.fleet-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.fleet-actions .button { white-space: normal; }
+.fleet-setup p { margin: 8px 0 0; color: var(--muted); font-size: .88rem; }
+
+@media (max-width: 860px) {
+  .naval-page .workspace { width: min(640px, calc(100% - 28px)); }
+  .naval-page .layout { grid-template-columns: 1fr; }
+  .naval-page .sidebar { display: contents; }
+  .naval-page .workspace[data-lobby="true"] .room-card { grid-row: 1; }
+}
+@media (max-width: 540px) {
+  .ocean-pair { grid-template-columns: minmax(0, 1fr); }
+  .naval-players .player { min-height: 42px; padding-inline: 7px; gap: 6px; font-size: .85rem; }
+}

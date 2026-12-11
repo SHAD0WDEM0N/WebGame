@@ -1,20 +1,24 @@
 # Table Games
 
-The homepage is the game selector. Open **Chess** or **Four in a Row** from the table. Four in a Row supports room codes and same-device play. Drop a disc into a column and join four across, down, or diagonally.
+The homepage is the game selector. Open **Chess**, **Four in a Row**, or **Battleships** from the table. Each game has a **Return to Game Select** link.
 
 A browser chess game for two people. Click **Create room** and share the six-character code. Your friend opens the same site, clicks **Join room**, and enters the code. The host plays White and the guest plays Black. You can also share a direct invite link or play on one device.
 
-For a solo game, choose **Play vs bot** and select **Easy**, **Medium**, or **Hard**. You play White. The bot calculates its moves in your browser, so solo play needs no room or multiplayer connection.
+In **Four in a Row**, drop a disc into a column and connect four across, down, or diagonally. Play on one device, use a room code, or face the bot.
 
-Choose **Time per player** before starting a game. The options are **Untimed**, **3 minutes**, **5 minutes**, and **10 minutes**. Each player gets the full amount, and only the active player's clock runs. Running out of time loses the game. The host sets the time for an online room. Online clocks pause when the players disconnect and resume when they reconnect. A rematch resets both clocks to the selected limit.
+In **Battleships**, use the suggested fleet or place five ships yourself. Click **Fleet ready** to lock in the layout. Each player fires one shot per turn. Sink the opponent’s fleet to win. Room messages carry readiness and shot results. Each fleet layout stays in the browser that owns it.
+
+For a solo game, choose **Play vs bot** and select **Easy**, **Medium**, or **Hard**. Bot moves are calculated in your browser.
+
+Choose **Time per player** before starting a game. The options are **Untimed**, **3 minutes**, **5 minutes**, and **10 minutes**. Each player gets the full amount, and only the active player's clock runs. Running out of time loses the game. The host sets the time for an online room. Online clocks pause when the players disconnect and resume when they reconnect. In Battleships, the clocks start after both fleets are ready. A rematch resets both clocks to the selected limit.
 
 Use **Sound off** to turn on wooden move sounds. After playing a friend or the bot, choose **Swap colours** to start the next game with the opposite side. In an online game, the other player accepts the swap.
 
-**Quick chat** is available during online matches in both games. Choose a preset message such as **Great move!** or **Good game!**. A new match starts with an empty chat.
+**Quick chat** is available during online matches in all three games. Choose a preset message such as **Great move!** or **Good game!**. A new match starts with an empty chat.
 
 ## Arcade leaderboard
 
-After a win, choose **Post score** and enter a public arcade name. Each game has a shared top ten on the selector. A win in fewer moves scores more points in Four in a Row and in Chess checkmates. Chess wins by resignation or timeout earn 300 points.
+After a win, choose **Post score** and enter a public arcade name. Each game has a shared top ten on the selector. A win in fewer moves scores more in Four in a Row and in Chess checkmates. Battleships awards more points for sinking the fleet in fewer shots. Wins on time and Chess resignations earn 300 points.
 
 GitHub Pages hosts the game screens. The public score endpoint runs as a Vercel function at `api/leaderboard.js`. It calculates the points and stores each game's scores in a private Blob store connected to the Vercel project.
 
@@ -31,6 +35,8 @@ For local development, run `python -m http.server 8000` from this folder and ope
 GitHub Pages serves the static app. The browsers exchange game state over WebRTC using PeerJS Cloud for signaling and relay when available. Both players need a network that permits WebRTC. After refreshing, use the same tab to keep your seat and resume the game. Share the code or invite link with the friend you want to play.
 
 `room.mjs` provides code generation, joining, and reconnecting. Each game gives `RoomLink` its own game ID and handles its own moves and game state.
+
+`clock.mjs` provides the clock used by all three games. `match-tools.mjs` supplies the reusable clock display, time and difficulty pickers, and bot turn scheduler used by Four in a Row and Battleships. Each game supplies its own bot strategy.
 
 The rules engine is [chess.js 1.4.0](https://github.com/jhlywa/chess.js/tree/v1.4.0). Multiplayer uses [PeerJS 1.5.5](https://github.com/peers/peerjs/tree/v1.5.5). Their license files are included in `vendor/`.
 

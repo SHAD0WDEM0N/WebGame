@@ -1,8 +1,10 @@
 import { createQuickChat } from '../quick-chat.mjs';
 import { arcadeScore, matchIdPattern } from '../arcade-score.mjs';
 import { createScorePrompt } from '../scores-client.mjs';
+import { difficulties, mountMatchClock, mountMatchOptions, scheduleBot } from '../match-tools.mjs';
 import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from '../room.mjs?v=2';
 import { columns, rows, newGame, drop } from './rules.mjs';
+import { chooseColumn } from './bot.mjs';
 
 const element = (id) => document.getElementById(id);
 const board = element('four-board');
@@ -23,8 +25,29 @@ let renderedPly = 0;
 let pending = false;
 let requestTimer;
 let toastTimer;
+let difficulty;
 const chat = createQuickChat(element('quick-chat'), (message) => link?.send(message));
 const scorePrompt = createScorePrompt(element('post-score'), element('score-dialog'), showToast);
+const timing = mountMatchClock({
+  w: element('red-player').querySelector('.player-clock'),
+  b: element('gold-player').querySelector('.player-clock'),
+}, () => room?.hosting !== false, () => {
+  publish();
+  render();
+});
+const bot = scheduleBot(() => status === 'bot' && game.turn === 'g' && !gameOver(), () => {
+  const column = chooseColumn(game, difficulty);
+  if (column !== null) apply({ type: 'drop', column }, 'g');
+  render();
+});
+const settings = mountMatchOptions(element('match-options'), element('bot-game'), {
+  easy: 'Drops discs in a random column.',
+  medium: 'Looks for wins and blocks threats.',
+  hard: 'Plans several drops ahead.',
+}, (level, minutes) => {
+  difficulty = level;
+  startSolo('bot', minutes);
+});
 
 const slots = Array.from({ length: columns }, (_, column) => {
   const button = document.createElement('button');
@@ -50,17 +73,18 @@ const slots = Array.from({ length: columns }, (_, column) => {
   return { button, cells };
 });
 
-function isPlaying() {
-  return status === 'local' || status === 'connected';
-}
+function isPlaying() { return ['local', 'bot', 'connected'].includes(status); }
 
-function gameOver() {
-  return Boolean(game.winner || game.draw);
-}
+function winner() { return timing.expired ? timing.expired === 'w' ? 'g' : 'r' : game.winner; }
+
+function gameOver() { return Boolean(winner() || game.draw); }
 
 function yourColour() {
+  if (status === 'bot') return 'r';
   if (room) return room.hosting ? 'r' : 'g';
 }
+
+function syncClock(now) { timing.sync(isPlaying() && !gameOver() ? game.turn === 'r' ? 'w' : 'b' : null, now); }
 
 function canDrop(column) {
   return isPlaying() && !pending && !gameOver() && !game.board[0][column] &&
@@ -121,12 +145,13 @@ function render() {
   const colour = yourColour();
   let [network, title, detail] = statusCopy[status] ?? [];
   if (playing) {
-    network = status === 'local' ? 'On this device' : 'Both players connected';
-    title = status === 'local' ? colours[game.turn] + ' to move' : pending ? 'Sending your move' : colour === game.turn ? 'Your move' : 'Opponent’s move';
+    network = status === 'local' ? 'On this device' : status === 'bot' ? 'Bot · ' + difficulties[difficulty] : 'Both players connected';
+    title = status === 'local' ? colours[game.turn] + ' to move' : pending ? 'Sending your move' :
+      colour === game.turn ? 'Your move' : status === 'bot' ? 'Bot is thinking…' : 'Opponent’s move';
     detail = 'Choose a column to drop a disc.';
-    if (game.winner) {
-      title = colours[game.winner] + ' wins';
-      detail = 'Four connected!';
+    if (winner()) {
+      title = colours[winner()] + ' wins';
+      detail = timing.expired ? (timing.expired === 'w' ? 'Red' : 'Gold') + ' ran out of time.' : 'Four connected!';
     } else if (game.draw) {
       title = 'Draw';
       detail = 'The board is full.';
@@ -137,9 +162,9 @@ function render() {
   for (const [side, id] of [['r', 'red-player'], ['g', 'gold-player']]) {
     const player = element(id);
     player.dataset.turn = String(playing && !over && game.turn === side);
-    player.querySelector('strong').textContent = colours[side] + (colour === side ? ' · You' : '');
+    player.querySelector('strong').textContent = colours[side] + (colour === side ? ' · You' : status === 'bot' ? ' · Bot' : '');
   }
-  element('network').dataset.state = ({ connected: 'connected', idle: 'idle', local: 'idle', 'not-found': 'error', full: 'error', unsupported: 'error' })[status] ?? 'waiting';
+  element('network').dataset.state = ({ connected: 'connected', idle: 'idle', local: 'idle', bot: 'idle', 'not-found': 'error', full: 'error', unsupported: 'error' })[status] ?? 'waiting';
   element('network-label').textContent = network;
   if (element('room-title').textContent !== title) element('room-title').textContent = title;
   element('room-detail').textContent = detail;
@@ -160,24 +185,33 @@ function render() {
   button.textContent = rematch[colour] ? 'Rematch requested' : colour && rematch[other] ? 'Accept rematch' : 'Play again';
   chat.update(room?.code, round, status === 'connected');
   scorePrompt.update(winningScore());
+  timing.paint();
+  bot.sync();
 }
 
 function winningScore() {
-  if (!game.winner || !matchId || (status !== 'local' && game.winner !== yourColour())) return null;
+  const winning = winner();
+  if (!winning || !matchId || (status !== 'local' && winning !== yourColour())) return null;
+  const ending = timing.expired ? 'timeout' : 'line';
   return {
-    score: arcadeScore('four', Math.ceil(game.moves.length / 2)),
-    match: { game: 'four', id: matchId, winner: game.winner, moves: game.moves.map(({ column }) => column) },
+    score: arcadeScore('four', Math.ceil(game.moves.length / 2), ending),
+    match: {
+      game: 'four', id: matchId, winner: winning, ending,
+      loser: timing.expired === 'w' ? 'r' : timing.expired === 'b' ? 'g' : undefined,
+      moves: game.moves.map(({ column }) => column),
+    },
   };
 }
 
 function snapshot() {
-  return { type: 'state', round, matchId, moves: game.moves.map(({ column }) => column), rematch };
+  return { type: 'state', round, matchId, moves: game.moves.map(({ column }) => column), rematch, clock: timing.snapshot() };
 }
 
 function restore(state) {
   if (!Array.isArray(state?.moves) || state.moves.length > columns * rows || !Number.isSafeInteger(state.round) || state.round < 1) return false;
   const restored = newGame();
   for (const column of state.moves) if (!drop(restored, column)) return false;
+  if (!timing.load(state.clock)) return false;
   game = restored;
   round = state.round;
   matchId = matchIdPattern.test(state.matchId ?? '') ? state.matchId : room?.hosting ? matchId ?? newSeatToken() : null;
@@ -202,16 +236,20 @@ function publish() {
 }
 
 function apply(action, colour) {
-  if (action.type === 'drop' && colour === game.turn) drop(game, action.column);
+  const now = performance.now();
+  if (timing.check(now)) return;
+  if (action.type === 'drop' && !gameOver() && colour === game.turn) drop(game, action.column);
   else if (action.type === 'rematch' && gameOver()) {
     rematch[colour] = true;
-    if ((rematch.r && rematch.g) || status === 'local') {
+    if ((rematch.r && rematch.g) || status !== 'connected') {
       round += 1;
       game = newGame();
       matchId = newSeatToken();
       rematch = { r: false, g: false };
+      timing.reset();
     }
   }
+  syncClock(now);
 }
 
 function clearPending() {
@@ -221,7 +259,7 @@ function clearPending() {
 
 function submit(action) {
   if (!isPlaying() || pending) return;
-  if (status === 'local' || room.hosting) {
+  if (status !== 'connected' || room.hosting) {
     apply(action, yourColour() ?? game.turn);
     publish();
   } else {
@@ -248,7 +286,8 @@ function receive(message) {
   render();
 }
 
-function connectRoom(nextRoom, state, onCodeTaken) {
+function connectRoom(nextRoom, state, { minutes = 0, onCodeTaken } = {}) {
+  bot.stop();
   link?.stop();
   clearPending();
   room = nextRoom;
@@ -257,7 +296,9 @@ function connectRoom(nextRoom, state, onCodeTaken) {
     game = newGame();
     round = 1;
     rematch = { r: false, g: false };
+    timing.reset(minutes);
   }
+  timing.pause();
   save();
   link = new RoomLink({
     gameId: 'four',
@@ -273,12 +314,15 @@ function connectRoom(nextRoom, state, onCodeTaken) {
     onMessage: receive,
     onStatus(next) {
       status = next;
+      if (next !== 'connected' && !room.hosting) timing.pause();
+      syncClock();
       if (next === 'connected') {
         room.joined = true;
         if (room.hosting) publish();
         else save();
       } else {
         clearPending();
+        save();
       }
       render();
     },
@@ -286,9 +330,9 @@ function connectRoom(nextRoom, state, onCodeTaken) {
   link.start();
 }
 
-function createRoom(retries = 3) {
-  const retry = retries ? () => createRoom(retries - 1) : undefined;
-  connectRoom({ hosting: true, code: newRoomCode() }, null, retry);
+function createRoom(minutes, retries = 3) {
+  const onCodeTaken = retries ? () => createRoom(minutes, retries - 1) : undefined;
+  connectRoom({ hosting: true, code: newRoomCode() }, null, { minutes, onCodeTaken });
 }
 
 function join(code) {
@@ -301,6 +345,8 @@ function join(code) {
 }
 
 function leave() {
+  bot.stop();
+  timing.reset(0);
   link?.stop();
   link = null;
   room = null;
@@ -343,16 +389,19 @@ function showToast(message) {
   toastTimer = setTimeout(() => { element('toast').textContent = ''; }, 2700);
 }
 
-element('create-room').addEventListener('click', () => createRoom());
+element('create-room').addEventListener('click', () => createRoom(settings.minutes));
 element('join-room').addEventListener('click', () => showJoin());
 element('edit-code').addEventListener('click', () => showJoin(room.code));
 element('leave').addEventListener('click', leave);
 element('rematch').addEventListener('click', () => submit({ type: 'rematch' }));
-element('local-game').addEventListener('click', () => {
-  status = 'local';
+function startSolo(mode, minutes) {
+  status = mode;
+  timing.reset(minutes);
+  syncClock();
   render();
   slots[3].button.focus({ preventScroll: true });
-});
+}
+element('local-game').addEventListener('click', () => startSolo('local', settings.minutes));
 element('copy-code').addEventListener('click', () => copy(room.code, 'Room code'));
 element('copy-invite').addEventListener('click', () => {
   const url = new URL(location.href);
@@ -388,11 +437,27 @@ function openFromAddress() {
   else render();
 }
 
-window.addEventListener('pagehide', () => link?.stop());
-window.addEventListener('pageshow', (event) => { if (event.persisted && room) openFromAddress(); });
+window.addEventListener('pagehide', () => {
+  if (room?.hosting) {
+    timing.check();
+    timing.pause();
+    save();
+  }
+  timing.stop();
+  bot.stop();
+  link?.stop();
+});
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  if (room) openFromAddress();
+  else { timing.tick(); bot.sync(); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) timing.tick();
+});
 window.addEventListener('hashchange', () => {
   const code = codeFromAddress();
   if (code && code !== room?.code) join(code);
 });
 openFromAddress();
-for (const id of ['create-room', 'join-room', 'local-game']) element(id).disabled = false;
+for (const id of ['create-room', 'join-room', 'local-game', 'bot-game']) element(id).disabled = false;

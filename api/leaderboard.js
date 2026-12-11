@@ -2,6 +2,7 @@ import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
 import { Chess } from 'chess.js';
 import { arcadeName, arcadeScore, matchIdPattern, scoreGames } from '../arcade-score.mjs';
 import { drop, newGame } from '../four/rules.mjs';
+import { replayShots, otherSide, shotWinner, shotsBy, sideToFire } from '../battleships/rules.mjs';
 
 const access = 'private';
 const publicOrigin = 'https://shad0wdem0n.github.io';
@@ -9,13 +10,26 @@ const leaderboardSize = 10;
 const storedLimit = 200;
 
 function verifyWin(result) {
-  if (typeof result?.id !== 'string' || !matchIdPattern.test(result.id) || !Array.isArray(result.moves)) return null;
+  if (typeof result?.id !== 'string' || !matchIdPattern.test(result.id)) return null;
   const { game, winner, moves, ending } = result;
+  if (game === 'battleships') {
+    if (!['w', 'b'].includes(winner)) return null;
+    const shots = replayShots(result.shots);
+    if (!shots) return null;
+    const valid = ending === 'timeout'
+      ? !shotWinner(shots) && result.loser === otherSide(winner) && result.loser === sideToFire(shots)
+      : ending === 'sunk' && shotWinner(shots) === winner;
+    return valid ? arcadeScore(game, shotsBy(shots, winner).length, ending) : null;
+  }
+  if (!Array.isArray(moves)) return null;
   if (game === 'four') {
-    if (moves.length > 42) return null;
+    if (!['r', 'g'].includes(winner) || moves.length > 42) return null;
     const board = newGame();
     for (const column of moves) if (!drop(board, column)) return null;
-    return winner && board.winner === winner ? arcadeScore(game, Math.ceil(moves.length / 2), ending) : null;
+    const valid = ending === 'timeout'
+      ? !board.winner && !board.draw && board.turn === result.loser && board.turn !== winner
+      : (ending === 'line' || ending == null) && board.winner === winner;
+    return valid ? arcadeScore(game, Math.ceil(moves.length / 2), ending) : null;
   }
   if (game !== 'chess' || !['w', 'b'].includes(winner) || moves.length > 20000) return null;
   const board = new Chess();

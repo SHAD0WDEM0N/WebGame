@@ -33,7 +33,8 @@ async function loadScores() {
   }
 }
 
-if (new URLSearchParams(location.search).get('game') === 'four') picker.value = 'four';
+const requested = new URLSearchParams(location.search).get('game');
+if ([...picker.options].some((option) => option.value === requested)) picker.value = requested;
 picker.addEventListener('change', loadScores);
 window.addEventListener('pageshow', (event) => { if (event.persisted) loadScores(); });
 loadScores();

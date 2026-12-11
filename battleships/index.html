@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15313a">
+  <meta name="description" content="Place a hidden fleet and trade shots with a friend or a bot.">
+  <title>Battleships · Table Games</title>
+  <link rel="stylesheet" href="../styles.css?v=10">
+  <link rel="stylesheet" href="./battleships.css?v=1">
+  <script defer src="../vendor/peerjs.min.js"></script>
+  <script type="module" src="./app.mjs?v=1"></script>
+</head>
+<body class="naval-page">
+  <header class="masthead"><div class="masthead-inner">
+    <a class="return-link" href="../"><span aria-hidden="true">←</span> Return to Game Select</a>
+  </div></header>
+  <main class="workspace" data-lobby="true">
+    <div class="intro"><div><h1>Battleships</h1><p>Hide your fleet and sink your opponent’s ships.</p></div></div>
+    <div class="layout">
+      <div class="play-area naval-play" aria-label="Battleships boards">
+        <div class="naval-players">
+          <div class="player" id="player-w"><strong>First fleet</strong><span class="player-clock" role="timer" hidden></span></div>
+          <div class="player" id="player-b"><strong>Second fleet</strong><span class="player-clock" role="timer" hidden></span></div>
+        </div>
+        <div class="ocean-pair">
+          <section id="target-panel" class="ocean-panel" aria-labelledby="target-title">
+            <div class="ocean-heading"><h2 id="target-title">Target grid</h2><span id="target-count"></span></div>
+            <div class="ocean-frame"><div id="target-grid" class="ocean-grid" role="group" aria-label="Target grid. Select a square to fire."></div></div>
+          </section>
+          <section id="fleet-panel" class="ocean-panel" aria-labelledby="fleet-title" hidden>
+            <div class="ocean-heading"><h2 id="fleet-title">Your fleet</h2><span id="fleet-count"></span></div>
+            <div class="ocean-frame"><div id="fleet-grid" class="ocean-grid" role="group" aria-label="Your fleet. Select a square to place a ship during setup."></div></div>
+          </section>
+        </div>
+        <div class="fleet-setup" id="fleet-setup" hidden>
+          <div class="fleet-actions">
+            <button type="button" id="shuffle" class="button button-outline">Randomise fleet</button>
+            <button type="button" id="clear-fleet" class="button button-outline">Clear fleet</button>
+            <button type="button" id="rotate" class="button button-outline" aria-pressed="false" hidden>Rotate ship</button>
+            <button type="button" id="ready-fleet" class="button button-primary">Fleet ready</button>
+          </div>
+          <p id="placement-help" aria-live="polite"></p>
+        </div>
+      </div>
+      <aside class="sidebar" aria-label="Game controls">
+        <section class="card room-card" aria-labelledby="room-title">
+          <div class="network room-status" id="network" data-state="idle"><span></span><span id="network-label">Loading game…</span></div>
+          <h2 id="room-title" aria-live="polite">Start a game</h2>
+          <p id="room-detail">Set up five ships. Take one shot per turn until a fleet is sunk.</p>
+          <div class="stack" id="lobby-controls">
+            <div id="match-options"></div>
+            <button class="button button-primary" id="create-room" type="button" disabled>Create room <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="join-room" type="button" disabled>Join room</button>
+            <button class="button button-outline" id="bot-game" type="button" disabled>Play vs bot</button>
+          </div>
+          <div class="stack" id="game-controls" hidden>
+            <div class="room-share" id="room-share" hidden>
+              <div class="room-code-block"><span>Room code</span><strong id="room-code"></strong></div>
+              <button class="button button-outline" id="copy-code" type="button">Copy code</button>
+            </div>
+            <button class="link-button" id="copy-invite" type="button" hidden>Copy invite link</button>
+            <button class="button button-primary" id="edit-code" type="button" hidden>Change code</button>
+            <button class="button button-primary" id="rematch" type="button" hidden>Play again</button>
+            <button class="button button-outline" id="post-score" type="button" hidden>Post score</button>
+            <button class="link-button" id="leave" type="button">Leave room</button>
+          </div>
+        </section>
+        <section class="card chat-card" id="quick-chat" aria-labelledby="chat-title" hidden>
+          <h2 id="chat-title">Quick chat</h2>
+          <p class="empty-chat">Send a message to your opponent.</p>
+          <ol aria-live="polite" aria-relevant="additions" aria-label="Match chat"></ol>
+          <div class="chat-choices"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <dialog class="dialog" id="join-dialog" aria-labelledby="join-title">
+    <form id="join-form">
+      <h2 id="join-title">Join a room</h2>
+      <label for="invite-input">Room code</label>
+      <input id="invite-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. A7K9Q2" aria-describedby="join-error" required>
+      <p id="join-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Join room</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="copy-dialog" aria-labelledby="copy-title">
+    <h2 id="copy-title"></h2>
+    <textarea id="copy-text" aria-labelledby="copy-title" readonly></textarea>
+    <button class="button button-outline" type="button" data-close>Done</button>
+  </dialog>
+  <dialog class="dialog score-dialog" id="score-dialog" aria-labelledby="score-title">
+    <form>
+      <h2 id="score-title">Post your score</h2>
+      <p class="score-value"></p>
+      <label for="arcade-name">Arcade name</label>
+      <input id="arcade-name" name="name" type="text" autocomplete="off" maxlength="16" placeholder="e.g. ACE" required>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close>Cancel</button>
+        <button class="button button-primary" type="submit">Publish score</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <noscript><p class="noscript">Enable JavaScript to play Battleships.</p></noscript>
+</body>
+</html>

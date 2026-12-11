@@ -14,10 +14,10 @@
       location.replace(chess);
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
   <link rel="stylesheet" href="./four/four.css?v=1">
-  <link rel="stylesheet" href="./games/games.css?v=2">
-  <script type="module" src="./games/leaderboard.mjs?v=1"></script>
+  <link rel="stylesheet" href="./games/games.css?v=3">
+  <script type="module" src="./games/leaderboard.mjs?v=2"></script>
 </head>
 <body class="table-selector">
   <header class="masthead">
@@ -50,6 +50,14 @@
         <div class="tile-title"><h2>Four in a Row</h2><span aria-hidden="true">→</span></div>
         <p>Drop a disc and connect four to win.</p>
       </a>
+      <a class="game-tile naval-box" href="./battleships/">
+        <div class="game-preview naval-preview" aria-hidden="true">
+          <span class="naval-preview-ship"></span><span class="naval-preview-hit">×</span>
+          <span class="naval-preview-miss">·</span>
+        </div>
+        <div class="tile-title"><h2>Battleships</h2><span aria-hidden="true">→</span></div>
+        <p>Hide your fleet and trade shots.</p>
+      </a>
     </div>
     <section class="score-board" id="leaderboard" aria-labelledby="leaderboard-title">
       <div class="score-heading">
@@ -57,6 +65,7 @@
         <select id="score-game" aria-label="Leaderboard game">
           <option value="chess">Chess</option>
           <option value="four">Four in a Row</option>
+          <option value="battleships">Battleships</option>
         </select>
       </div>
       <p id="scores-status" role="status">Loading scores…</p>

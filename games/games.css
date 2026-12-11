@@ -32,7 +32,7 @@
 .game-library .intro { margin-bottom: 35px; color: #28160d; }
 .game-library .intro h1 { text-shadow: 0 1px 1px #ffebbd8f; }
 .game-library .intro p { color: #2e180e; font-weight: 600; }
-.game-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 4vw, 38px); }
+.game-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(17px, 3vw, 28px); }
 .game-tile {
   display: block;
   position: relative;
@@ -47,6 +47,7 @@
   transition: transform .15s ease-out, box-shadow .15s ease-out;
 }
 .four-box { border-bottom-color: #1b1c27; background: linear-gradient(147deg, #40536b, #252d43 75%); }
+.naval-box { border-bottom-color: #152e2d; background: linear-gradient(147deg, #476c6b, #254543 75%); }
 .game-tile:hover { transform: translateY(-3px); box-shadow: 0 3px 0 #2b1c13, 0 17px 28px #391d16b5, inset 0 0 0 3px #ead2a665; }
 .game-tile:focus-visible { outline-color: #281609; outline-offset: 6px; }
 .game-tile p { margin: 6px 0 0; color: #f4e6ce; font-size: .88rem; }
@@ -64,6 +65,17 @@
 .chess-preview .piece-art { width: 100px; height: 100px; filter: drop-shadow(2px 4px 2px #1b221b9e); }
 .four-preview { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 6px; background: linear-gradient(145deg, #385477, #253c59); }
 .four-preview .four-slot { width: min(46px, 100%); height: auto; aspect-ratio: 1; }
+.naval-preview {
+  position: relative;
+  background:
+    repeating-linear-gradient(0deg, #a0c4c65d 0 1px, transparent 1px 23px),
+    repeating-linear-gradient(90deg, #a0c4c65d 0 1px, transparent 1px 23px),
+    linear-gradient(148deg, #4f8288, #254d55);
+}
+.naval-preview-ship { position: absolute; left: 12%; bottom: 33%; width: 51%; height: 18px; transform: rotate(-12deg); border-radius: 75% 32% 42% 70%; background: linear-gradient(#d1dcd3, #819390 55%, #3a565a); box-shadow: 2px 4px 4px #1b343a; }
+.naval-preview-hit, .naval-preview-miss { position: absolute; font: 700 1.75rem/1 Georgia, serif; }
+.naval-preview-hit { left: 70%; top: 19%; color: #ffd4a5; }
+.naval-preview-miss { left: 52%; bottom: 16%; color: #d5ebe5; }
 .score-board {
   margin-top: clamp(36px, 7vw, 68px);
   padding: clamp(16px, 3vw, 28px);
@@ -82,6 +94,9 @@
 .score-board th:first-child { width: 4rem; }
 .score-board th:last-child, .score-board td:last-child { text-align: right; }
 .score-board td:last-child { font-weight: 650; }
+@media (min-width: 621px) and (max-width: 860px) {
+  .game-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 620px) {
   .game-library { width: min(420px, calc(100% - 28px)); }
   .game-shelf { grid-template-columns: 1fr; }

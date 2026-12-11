@@ -34,6 +34,7 @@
 .four-players .player { background: #182638; box-shadow: 0 5px 13px #0a142055; font-size: .87rem; }
 .four-players .player[data-turn="true"] { border-color: #ddb77e; }
 .four-players .four-token { position: static; flex: 0 0 26px; height: 26px; }
+.four-players .player-clock { min-width: 3.2rem; font-size: 1rem; padding-inline: 5px; }
 
 .four-frame {
   padding: clamp(8px, 1.3vw, 14px);
@@ -104,4 +105,8 @@
 @media (max-width: 760px) {
   .four-page .workspace { width: min(570px, calc(100% - 28px)); }
   .four-page .workspace[data-lobby="true"] .room-mark { display: none; }
+}
+@media (max-width: 390px) {
+  .four-players .player { padding-inline: 7px; gap: 5px; }
+  .four-players .four-token { flex-basis: 19px; height: 19px; }
 }
