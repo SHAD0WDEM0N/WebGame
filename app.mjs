@@ -4,6 +4,8 @@ import { RoomLink, newRoomCode, newSeatToken, parseRoomCode } from './room.mjs?v
 const element = (id) => document.getElementById(id);
 const board = element('board');
 const movesList = element('moves');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const pieceAnimations = new Map();
 const files = 'abcdefgh';
 const ranks = '87654321';
 const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
@@ -30,6 +32,7 @@ let requestTimer;
 let toastTimer;
 let visibleMoves;
 let botWorker;
+let renderedPosition;
 
 function pieceArt(code) {
   const icon = document.createElement('span');
@@ -60,10 +63,71 @@ for (const rank of ranks) {
 }
 
 function positionBoard() {
+  stopPieceAnimations();
   const orderedSquares = Array.from(squares.values(), ({ button }) => button);
   if (flipped) orderedSquares.reverse();
   board.replaceChildren(...orderedSquares);
 }
+
+function stopPieceAnimation(square) {
+  const running = pieceAnimations.get(square);
+  if (!running) return;
+  running.slide.cancel();
+  running.promotion?.cancel();
+  pieceAnimations.delete(square);
+}
+
+function stopPieceAnimations() {
+  for (const square of pieceAnimations.keys()) stopPieceAnimation(square);
+}
+
+function moveOrigins(move) {
+  const legs = [{ from: move.from, to: move.to }];
+  const rank = move.from[1];
+  if (move.isKingsideCastle()) legs.push({ from: 'h' + rank, to: 'f' + rank });
+  if (move.isQueensideCastle()) legs.push({ from: 'a' + rank, to: 'd' + rank });
+
+  const origins = legs.map(({ from, to }) => {
+    const piece = squares.get(from).piece;
+    return {
+      to,
+      start: piece.getBoundingClientRect(),
+      pawnArt: move.promotion ? getComputedStyle(piece).backgroundPosition : null,
+    };
+  });
+
+  for (const { from, to } of legs) {
+    stopPieceAnimation(from);
+    stopPieceAnimation(to);
+  }
+  if (move.isEnPassant()) stopPieceAnimation(move.to[0] + rank);
+  return origins;
+}
+
+function animatePiece({ to, start, pawnArt }) {
+  const piece = squares.get(to).piece;
+  const end = piece.getBoundingClientRect();
+  if (!start.width || !end.width) return;
+  const x = start.left - end.left;
+  const y = start.top - end.top;
+  const duration = Math.min(360, 160 + 35 * Math.hypot(x, y) / end.width);
+  const slide = piece.animate([
+    { transform: 'translate(' + x + 'px, ' + y + 'px)', zIndex: 3 },
+    { transform: 'none', zIndex: 3 },
+  ], { duration, easing: 'cubic-bezier(.22, .7, .26, 1)' });
+  const promotion = pawnArt && piece.animate([
+    { backgroundPosition: pawnArt },
+    { backgroundPosition: getComputedStyle(piece).backgroundPosition },
+  ], { duration, easing: 'step-end' });
+  pieceAnimations.set(to, { slide, promotion });
+  slide.addEventListener('finish', () => {
+    if (pieceAnimations.get(to)?.slide === slide) pieceAnimations.delete(to);
+  }, { once: true });
+}
+
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) stopPieceAnimations();
+});
 
 function outcome() {
   if (resigned) return { title: colors[opposite(resigned)] + ' wins', detail: colors[resigned] + ' resigned.', winner: opposite(resigned) };
@@ -224,11 +288,22 @@ function renderRoom(result) {
 }
 
 function render() {
+  const lastMove = moves.at(-1);
+  const sameRound = renderedPosition?.round === round;
+  const nextMove = sameRound && moves.length === renderedPosition.ply + 1
+    && (!renderedPosition.fen || lastMove.before === renderedPosition.fen);
+  const samePosition = sameRound && moves.length === renderedPosition.ply && lastMove?.after === renderedPosition.fen;
+  if (!nextMove && !samePosition) stopPieceAnimations();
+  const origins = nextMove && isPlaying() && !reducedMotion.matches && typeof board.animate === 'function'
+    ? moveOrigins(lastMove) : [];
+  renderedPosition = { round, ply: moves.length, fen: lastMove?.after };
+
   const result = outcome();
   renderBoard(result);
   renderPlayers(result);
   renderHistory();
   renderRoom(result);
+  for (const origin of origins) animatePiece(origin);
 }
 
 function clearSelection() {
@@ -632,6 +707,7 @@ function openFromAddress() {
 window.addEventListener('pagehide', () => {
   link?.stop();
   stopBot();
+  stopPieceAnimations();
 });
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;

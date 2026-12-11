@@ -162,6 +162,7 @@ h1 { margin: 0; font: 400 clamp(2.65rem, 5vw, 4.25rem)/.99 Georgia, serif; lette
 .piece-art:is([data-piece$="r"], [data-piece$="b"]) { --piece-y: 50%; }
 .piece-art:is([data-piece$="n"], [data-piece$="p"]) { --piece-y: 100%; }
 .piece {
+  position: relative;
   width: 90%;
   height: 90%;
   filter: drop-shadow(1px 3px 2px #161b14a3);
